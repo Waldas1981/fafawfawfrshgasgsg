@@ -31,9 +31,9 @@ const SKY_FRAG = /* glsl */ `
       col = mix(uHorizon, uGround, smoothstep(0.0, -0.45, h));
     }
     float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
-    float haloWide = pow(sunDot, 5.0) * 0.45 * uSunPower;
-    float haloTight = pow(sunDot, 36.0) * 0.95 * uSunPower;
-    float horizonGlow = pow(sunDot, 2.2) * exp(-abs(h) * 6.5) * 0.55 * uSunPower;
+    float haloWide = pow(sunDot, 6.0) * 0.22 * uSunPower;
+    float haloTight = pow(sunDot, 42.0) * 0.55 * uSunPower;
+    float horizonGlow = pow(sunDot, 2.5) * exp(-abs(h) * 7.5) * 0.24 * uSunPower;
     col += uSunColor * (haloWide + haloTight + horizonGlow);
     gl_FragColor = vec4(col, 1.0);
   }
@@ -156,7 +156,7 @@ export function createSquareSun(size: number, glowSprite: THREE.Texture): THREE.
   const core = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(2.4, 2.05, 1.45), // HDR bright for crisp bloom
+      color: new THREE.Color(1.65, 1.38, 0.95), // Bright crisp square sun for controlled bloom
       fog: false,
       depthWrite: false,
     }),
@@ -164,11 +164,11 @@ export function createSquareSun(size: number, glowSprite: THREE.Texture): THREE.
   g.add(core);
 
   const rim = new THREE.Mesh(
-    new THREE.PlaneGeometry(size * 1.28, size * 1.28),
+    new THREE.PlaneGeometry(size * 1.24, size * 1.24),
     new THREE.MeshBasicMaterial({
       color: '#ffd27d',
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.26,
       blending: THREE.AdditiveBlending,
       fog: false,
       depthWrite: false,
@@ -182,13 +182,13 @@ export function createSquareSun(size: number, glowSprite: THREE.Texture): THREE.
       map: glowSprite,
       color: '#ffbe55',
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.26,
       blending: THREE.AdditiveBlending,
       fog: false,
       depthWrite: false,
     }),
   );
-  halo.scale.set(size * 5.2, size * 5.2, 1);
+  halo.scale.set(size * 3.1, size * 3.1, 1);
   g.add(halo);
   return g;
 }

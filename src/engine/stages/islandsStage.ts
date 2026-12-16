@@ -123,9 +123,9 @@ export function createIslandsStage(textures: BlockTexturePack): IslandsStage {
   }
 
   // Colossal glowing emerald cavern mouth far below (y = -18, z = -19)
-  const chasmGeo = new THREE.RingGeometry(0.1, 22, 32);
+  const chasmGeo = new THREE.CircleGeometry(48, 36);
   const chasmMat = new THREE.MeshBasicMaterial({
-    color: '#062019',
+    color: '#031610',
     side: THREE.DoubleSide,
   });
   const chasmFloor = new THREE.Mesh(chasmGeo, chasmMat);
@@ -158,21 +158,21 @@ export function createIslandsStage(textures: BlockTexturePack): IslandsStage {
   const chasmGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: textures.glowSprite,
-      color: new THREE.Color(0.3, 2.4, 1.4),
+      color: new THREE.Color(0.2, 1.35, 0.82),
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.52,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }),
   );
   chasmGlow.position.set(0, -18, -19);
-  chasmGlow.scale.set(28, 28, 1);
+  chasmGlow.scale.set(24, 24, 1);
   group.add(chasmGlow);
 
   // Upward-shooting volumetric emerald cavern rays
   const emRays: GodRayMaterial[] = [];
   for (let i = 0; i < 4; i++) {
-    const gr = createGodRayMaterial('#28ffa0', 0.34);
+    const gr = createGodRayMaterial('#28ffa0', 0.13);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 28), gr.mat);
     m.position.set((i - 1.5) * 2.2, -9, -18 + (i % 2) * 1.5);
     m.rotation.y = (i / 4) * Math.PI;
@@ -221,12 +221,12 @@ export function createIslandsStage(textures: BlockTexturePack): IslandsStage {
 
   // Cloud layer surrounding the chasm
   const cloudMat = new THREE.MeshStandardMaterial({
-    color: '#e8f4ff',
-    emissive: '#9bd8ff',
-    emissiveIntensity: 0.25,
+    color: '#88b4d1',
+    emissive: '#3b7396',
+    emissiveIntensity: 0.0,
     transparent: true,
-    opacity: 0.78,
-    roughness: 0.95,
+    opacity: 0.46,
+    roughness: 0.98,
   });
   const cRand = mulberry32(612);
   for (let i = 0; i < 14; i++) {
@@ -266,7 +266,7 @@ export function createIslandsStage(textures: BlockTexturePack): IslandsStage {
   group.add(spores);
 
   // Emerald cave uplight
-  const upLight = new THREE.PointLight('#14ff95', 140, 52, 1.6);
+  const upLight = new THREE.PointLight('#14ff95', 28, 52, 1.6);
   upLight.position.set(0, -14, -18);
   group.add(upLight);
 
@@ -276,7 +276,7 @@ export function createIslandsStage(textures: BlockTexturePack): IslandsStage {
       const local = clamp(t - 4.5, 0, 2.5);
       wfTex.offset.y = t * 1.9;
       for (const r of emRays) r.uniforms.uTime.value = t;
-      upLight.intensity = 120 + Math.sin(t * 5) * 18 + local * 30;
+      upLight.intensity = 28 + Math.sin(t * 5) * 6 + local * 8;
       const attr = pGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pCount; i++) {
         const yRaw = pBase[i * 3 + 1] + local * 9.5;

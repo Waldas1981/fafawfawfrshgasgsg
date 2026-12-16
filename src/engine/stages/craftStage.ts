@@ -121,11 +121,11 @@ export function createCraftStage(textures: BlockTexturePack): CraftStage {
   group.add(chain);
 
   // Warm forge & cool emerald split lights + forging burst light
-  const furnaceLight = new THREE.PointLight('#ff8c2b', 34, 12, 1.5);
+  const furnaceLight = new THREE.PointLight('#ff8c2b', 9, 12, 1.5);
   furnaceLight.position.set(-1.1, 0.9, -0.2);
-  const lanternLight = new THREE.PointLight('#ffd275', 26, 10, 1.5);
+  const lanternLight = new THREE.PointLight('#ffd275', 6.5, 10, 1.5);
   lanternLight.position.set(1.3, 2.1, -0.2);
-  const rimEm = new THREE.PointLight('#14ff92', 22, 11, 1.5);
+  const rimEm = new THREE.PointLight('#14ff92', 6.5, 11, 1.5);
   rimEm.position.set(0, 2.0, -2.5);
   const burstLight = new THREE.PointLight('#68ffff', 0, 10, 1.4);
   burstLight.position.set(0, 1.85, 0.15);
@@ -138,7 +138,7 @@ export function createCraftStage(textures: BlockTexturePack): CraftStage {
   group.add(gem1, gem2, stick);
 
   // Radiant enchanted 3D Diamond Sword forged at t = 10.00s (F300)
-  const forgedSword = createDiamondSword(1.25, true);
+  const forgedSword = createDiamondSword(0.78, true);
   // Orient blade pointing heroically straight up (45deg default -> +45deg Z)
   forgedSword.rotation.set(0, 0, Math.PI * 0.25);
   forgedSword.visible = false;
@@ -146,14 +146,14 @@ export function createCraftStage(textures: BlockTexturePack): CraftStage {
 
   // Expanding enchant glow ring over crafting table
   const ringMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(1.0, 2.2, 2.4),
+    color: new THREE.Color(0.32, 0.92, 1.0),
     transparent: true,
     opacity: 0,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.34, 32), ringMat);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.25, 32), ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(0, 1.12, 0);
   group.add(ring);
@@ -201,8 +201,8 @@ export function createCraftStage(textures: BlockTexturePack): CraftStage {
     update: (t: number) => {
       // Flicker furnace warmth
       const flick = 0.88 + Math.sin(t * 23) * 0.07 + Math.cos(t * 37) * 0.05;
-      furnaceLight.intensity = 34 * flick;
-      fFront.emissiveIntensity = 2.1 * flick;
+      furnaceLight.intensity = 9.0 * flick;
+      fFront.emissiveIntensity = 1.4 * flick;
 
       const forgeTime = 10.0; // F300 Beat 21
 
@@ -243,32 +243,32 @@ export function createCraftStage(textures: BlockTexturePack): CraftStage {
         // Shift slightly left-up as Ayrux's hand reaches in at the end of Shot 6
         const snatch = clamp((dt - 0.3) / 0.18, 0, 1);
         forgedSword.position.set(
-          -snatch * 0.18,
-          1.15 + rise * 0.58 + snatch * 0.22,
-          0.02 + snatch * 0.18,
+          -snatch * 0.14,
+          1.12 + rise * 0.36 + snatch * 0.12,
+          0.02 + snatch * 0.14,
         );
         forgedSword.rotation.set(
-          -0.12 * snatch,
+          -0.1 * snatch,
           (1 - easeOutCubic(clamp(dt / 0.35, 0, 1))) * Math.PI * 2.0 + 0.32,
-          Math.PI * 0.25 - snatch * 0.28,
+          Math.PI * 0.25 - snatch * 0.22,
         );
-        forgedSword.scale.setScalar(0.35 + easeOutExpo(clamp(dt / 0.14, 0, 1)) * 0.85);
+        forgedSword.scale.setScalar(0.35 + easeOutExpo(clamp(dt / 0.14, 0, 1)) * 0.72);
 
         const burst = Math.exp(-dt * 6.5);
-        burstLight.intensity = 18 + burst * 95;
-        ring.scale.setScalar(0.5 + easeOutCubic(clamp(dt / 0.42, 0, 1)) * 4.4);
-        ringMat.opacity = clamp(1 - dt / 0.4, 0, 1) * 0.9;
+        burstLight.intensity = 2.5 + burst * 8;
+        ring.scale.setScalar(0.5 + easeOutCubic(clamp(dt / 0.42, 0, 1)) * 4.0);
+        ringMat.opacity = clamp(1 - dt / 0.4, 0, 1) * 0.45;
         const hm = halo.material as THREE.SpriteMaterial;
-        hm.opacity = 0.28 + burst * 0.85;
-        const hs = 1.6 + burst * 3.8;
-        halo.scale.set(hs, hs * 1.4, 1);
+        hm.opacity = 0.08 + burst * 0.22;
+        const hs = 0.95 + burst * 1.15;
+        halo.scale.set(hs, hs * 1.35, 1);
       } else {
         forgedSword.visible = false;
         const charge = clamp((t - 9.82) / 0.18, 0, 1);
-        burstLight.intensity = charge * 35;
+        burstLight.intensity = charge * 10;
         ringMat.opacity = 0;
-        (halo.material as THREE.SpriteMaterial).opacity = charge * 0.55;
-        halo.scale.setScalar(0.4 + charge * 1.8);
+        (halo.material as THREE.SpriteMaterial).opacity = charge * 0.3;
+        halo.scale.setScalar(0.35 + charge * 1.1);
       }
 
       // Swirling enchant sparkles

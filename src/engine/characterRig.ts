@@ -477,8 +477,8 @@ export class MinecraftHeroRig {
 
     const g = Math.max(0, p.glintIntensity ?? 0);
     const sm = this.glintSprite.material as THREE.SpriteMaterial;
-    sm.opacity = Math.min(1, g);
-    const gs = 0.01 + g * 1.45;
-    this.glintSprite.scale.set(gs * 1.8, gs * 0.65, 1);
+    sm.opacity = Math.min(0.95, g * 0.85);
+    const gs = 0.01 + g * 0.44;
+    this.glintSprite.scale.set(gs * 1.55, gs * 0.42, 1);
   }
 }

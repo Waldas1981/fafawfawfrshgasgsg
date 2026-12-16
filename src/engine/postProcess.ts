@@ -73,7 +73,7 @@ const GRADE_SHADER = {
       // Split-tone grade (shadows vs highlights)
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
       vec3 graded = mix(uShadowTint, uHighlightTint, smoothstep(0.15, 0.85, luma));
-      col = mix(col, col * graded * 1.45, uTintAmount);
+      col = mix(col, col * graded * 1.22, uTintAmount);
 
       // Saturation
       float l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -130,11 +130,17 @@ export function createPostPipeline(
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.42, 0.58, 0.86);
-  composer.addPass(bloom);
-
   const outputPass = new OutputPass();
   composer.addPass(outputPass);
+
+  // Half-res post-tonemap bloom: silky selective glow without HDR flashbang blowouts
+  const bloom = new UnrealBloomPass(
+    new THREE.Vector2(Math.max(1, Math.floor(width / 2)), Math.max(1, Math.floor(height / 2))),
+    0.24,
+    0.36,
+    0.84,
+  );
+  composer.addPass(bloom);
 
   const grade = new ShaderPass(GRADE_SHADER);
   composer.addPass(grade);
@@ -145,7 +151,7 @@ export function createPostPipeline(
     grade,
     setSize: (w: number, h: number) => {
       composer.setSize(w, h);
-      bloom.resolution.set(w, h);
+      bloom.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
     },
     dispose: () => {
       bloom.dispose();

@@ -248,12 +248,12 @@ export class TrailerEngine {
     gu.uContrast.value = 1.08;
     gu.uSaturation.value = 1.14;
     gu.uLetterbox.value = this.config.letterbox && !isVert ? 0.11 : 0.0;
-    this.post.bloom.threshold = 0.86;
-    this.post.bloom.strength = 0.42;
-    this.post.bloom.radius = 0.58;
-    this.renderer.toneMappingExposure = 1.12;
-    this.scene.environmentIntensity = 0.65;
-    this.hero.setArmorEmissivePulse(this.config.enchantedGlint ? 0.26 : 0.08);
+    this.post.bloom.threshold = 0.84;
+    this.post.bloom.strength = 0.22;
+    this.post.bloom.radius = 0.36;
+    this.renderer.toneMappingExposure = 0.98;
+    this.scene.environmentIntensity = 0.55;
+    this.hero.setArmorEmissivePulse(this.config.enchantedGlint ? 0.18 : 0.06);
 
     // Gentle cape wind helper (100% deterministic)
     const capeWind = (amp: number, freq: number): [number, number, number] => [
@@ -279,18 +279,18 @@ export class TrailerEngine {
       const ep = easeInOutCubic(p);
 
       this.valley.update(t);
-      this.sky.setPalette('#1f376e', '#9279b0', '#ffad60', '#4a3525', '#ffe2a6', [-0.055, 0.22, -0.97], 1.18);
-      this.fog.color.set('#e8a974');
-      this.fog.density = 0.0115;
-      this.hemiLight.color.set('#9ab8f5');
-      this.hemiLight.groundColor.set('#593b28');
-      this.hemiLight.intensity = 1.05;
-      this.keyLight.color.set('#ffcf91');
-      this.keyLight.intensity = 3.1;
+      this.sky.setPalette('#152957', '#735f96', '#f2994a', '#3b281c', '#ffd48a', [-0.125, 0.25, -0.96], 0.65);
+      this.fog.color.set('#d4905d');
+      this.fog.density = 0.0082;
+      this.hemiLight.color.set('#8db0f0');
+      this.hemiLight.groundColor.set('#472d1e');
+      this.hemiLight.intensity = 0.78;
+      this.keyLight.color.set('#ffc885');
+      this.keyLight.intensity = 2.15;
       this.keyLight.position.set(14, 24, 18);
       this.setShadowBounds(0, 8, 2, 34);
-      this.rimLight.color.set('#ffaa44');
-      this.rimLight.intensity = 3.2;
+      this.rimLight.color.set('#ffa33a');
+      this.rimLight.intensity = 1.9;
       this.rimLight.position.set(-6, 18, -42);
       this.rimLight.target.position.copy(HERO_CLIFF_POS);
 
@@ -321,10 +321,11 @@ export class TrailerEngine {
         tool: 'sword',
         toolRot: [0.55, 0, 0],
       });
-      this.post.bloom.strength = 0.44;
-      gu.uShadowTint.value.set('#14233b');
-      gu.uHighlightTint.value.set('#ffebd1');
+      this.post.bloom.strength = 0.22;
+      gu.uShadowTint.value.set('#101d33');
+      gu.uHighlightTint.value.set('#ffe2be');
       gu.uTintAmount.value = 0.16;
+      gu.uContrast.value = 1.12;
     }
 
     // ------------------------------------------------------------------
@@ -335,24 +336,24 @@ export class TrailerEngine {
       const p = clamp(lt / 2.0, 0, 1);
 
       this.valley.update(t);
-      this.sky.setPalette('#1e3875', '#9d7cb0', '#ffb563', '#4a3525', '#ffebba', [-0.08, 0.23, -0.96], 1.35);
-      this.fog.color.set('#edb077');
-      this.fog.density = 0.012;
-      this.hemiLight.color.set('#a8caff');
-      this.hemiLight.groundColor.set('#69452e');
-      this.hemiLight.intensity = 0.95;
+      this.sky.setPalette('#162c61', '#7d6296', '#f29e4c', '#3b281c', '#ffdd9e', [-0.14, 0.26, -0.95], 0.72);
+      this.fog.color.set('#d99660');
+      this.fog.density = 0.0088;
+      this.hemiLight.color.set('#93b8f5');
+      this.hemiLight.groundColor.set('#523422');
+      this.hemiLight.intensity = 0.52;
       // Warm front-side bounce so face & beveled diamond chestplate shine crisply
-      this.keyLight.color.set('#ffe0b5');
-      this.keyLight.intensity = 2.6;
+      this.keyLight.color.set('#ffd299');
+      this.keyLight.intensity = 1.12;
       this.keyLight.position.set(4.5, 13.5, 7.5);
       this.setShadowBounds(0, 10.2, 2, 6);
       // Blazing sunrise golden rim light right behind Ayrux's right shoulder!
-      this.rimLight.color.set('#ffba52');
-      this.rimLight.intensity = 4.6;
+      this.rimLight.color.set('#ffae42');
+      this.rimLight.intensity = 1.9;
       this.rimLight.position.set(-4.5, 13.5, -6.5);
       this.rimLight.target.position.set(0, 10.5, 2);
-      this.scene.environmentIntensity = 0.95;
-      this.renderer.toneMappingExposure = 1.18;
+      this.scene.environmentIntensity = 0.36;
+      this.renderer.toneMappingExposure = 0.88;
 
       // Low-angle cinematic 38° orbit + gentle push-in
       const ang = lerp(0.58, -0.18, easeInOutCubic(p));
@@ -367,7 +368,7 @@ export class TrailerEngine {
 
       // Diamond armor glint flare peaks sharply at F96 (t = 3.20s -> lt = 0.70s)
       const glint = Math.exp(-Math.pow((lt - 0.7) / 0.14, 2)) * 1.15;
-      this.hero.setArmorEmissivePulse(0.24 + glint * 0.55);
+      this.hero.setArmorEmissivePulse(0.1 + glint * 0.24);
 
       // Blink at F88 (lt = 0.43s)
       const blink = Math.exp(-Math.pow((lt - 0.43) / 0.045, 2));
@@ -396,10 +397,10 @@ export class TrailerEngine {
         glintIntensity: glint,
       });
 
-      this.post.bloom.strength = 0.48 + glint * 0.28;
-      gu.uFlash.value = glint * 0.14;
+      this.post.bloom.strength = 0.22 + glint * 0.1;
+      gu.uFlash.value = glint * 0.05;
       gu.uFlashColor.value.set('#fff3d1');
-      gu.uChromatic.value = glint * 0.0025;
+      gu.uChromatic.value = glint * 0.002;
       gu.uShadowTint.value.set('#142640');
       gu.uHighlightTint.value.set('#fff0d6');
       gu.uTintAmount.value = 0.18;
@@ -422,9 +423,9 @@ export class TrailerEngine {
       this.fog.density = lerp(0.011, 0.024, deepMix);
       this.hemiLight.color.set('#b8e2ff');
       this.hemiLight.groundColor.set('#0c6e4b');
-      this.hemiLight.intensity = 1.15;
+      this.hemiLight.intensity = 0.78;
       this.keyLight.color.set('#fff0d1');
-      this.keyLight.intensity = 2.7;
+      this.keyLight.intensity = 1.85;
       this.keyLight.position.set(18, 36, 14);
       this.setShadowBounds(0, 6, -4, 28);
       this.rimLight.color.set('#18ff98');
@@ -470,10 +471,10 @@ export class TrailerEngine {
       roll = -Math.sin(p * Math.PI * 1.85) * 0.23; // dramatic -13° -> +11° FPV bank!
       fov = lerp(isVert ? 74 : 64, isVert ? 86 : 76, p);
 
-      this.post.bloom.strength = 0.46 + deepMix * 0.3;
+      this.post.bloom.strength = 0.22 + deepMix * 0.1;
       // Subtle speed/plunge emerald flash right at cavern entry (p > 0.92)
-      const plungeFlash = smoothstep(0.9, 1.0, p);
-      gu.uFlash.value = plungeFlash * 0.45;
+      const plungeFlash = smoothstep(0.92, 1.0, p);
+      gu.uFlash.value = plungeFlash * 0.24;
       gu.uFlashColor.value.set('#7affc4');
       gu.uChromatic.value = 0.002 + deepMix * 0.006;
     }
@@ -568,11 +569,11 @@ export class TrailerEngine {
       fov = isVert ? 60 : 50;
 
       // Soft entry flash decaying from Shot 3 plunge
-      const entryFlash = Math.exp(-lt * 10) * 0.4;
+      const entryFlash = Math.exp(-lt * 10) * 0.18;
       gu.uFlash.value = entryFlash;
       gu.uFlashColor.value.set('#7affc4');
-      gu.uChromatic.value = Math.exp(-Math.max(0, t - 7.0) * 14) * (t >= 7.0 ? 0.005 : 0);
-      this.post.bloom.strength = 0.64;
+      gu.uChromatic.value = Math.exp(-Math.max(0, t - 7.0) * 14) * (t >= 7.0 ? 0.004 : 0);
+      this.post.bloom.strength = 0.28;
       gu.uShadowTint.value.set('#051f18');
       gu.uHighlightTint.value.set('#d8fff0');
       gu.uTintAmount.value = 0.2;
@@ -672,11 +673,11 @@ export class TrailerEngine {
       const dtH = t - 9.0;
       if (dtH >= 0) {
         const fl = Math.exp(-dtH * 15);
-        gu.uFlash.value = fl * 0.52;
+        gu.uFlash.value = fl * 0.24;
         gu.uFlashColor.value.set('#baffde');
-        gu.uChromatic.value = fl * 0.011;
+        gu.uChromatic.value = fl * 0.009;
       }
-      this.post.bloom.strength = 0.68;
+      this.post.bloom.strength = 0.28;
       gu.uShadowTint.value.set('#041c15');
       gu.uHighlightTint.value.set('#d8fff0');
       gu.uTintAmount.value = 0.2;
@@ -693,13 +694,13 @@ export class TrailerEngine {
       this.fog.density = 0.065;
       this.hemiLight.color.set('#ffd29c');
       this.hemiLight.groundColor.set('#261a14');
-      this.hemiLight.intensity = 0.72;
+      this.hemiLight.intensity = 0.54;
       this.keyLight.color.set('#ffcf91');
-      this.keyLight.intensity = 1.9;
+      this.keyLight.intensity = 1.25;
       this.keyLight.position.set(2.5, 4.8, 3.2);
       this.setShadowBounds(0, 0.8, 0, 5);
       this.rimLight.color.set('#1eff9e');
-      this.rimLight.intensity = 2.2;
+      this.rimLight.intensity = 1.4;
       this.rimLight.position.set(0, 3.2, -4.5);
       this.rimLight.target.position.set(0, 1.2, 0);
 
@@ -723,23 +724,23 @@ export class TrailerEngine {
       const sk = impactShake(t, 10.0, 0.3, 0.16, 4);
       const ep = easeOutCubic(clamp(lt / 1.0, 0, 1));
       const popUp = forged ? easeOutExpo(clamp((lt - 0.5) / 0.35, 0, 1)) * 0.28 : 0;
-      camX = lerp(isVert ? 1.05 : 1.48, isVert ? 0.55 : 0.86, ep) + sk.x;
-      camY = lerp(2.08, 1.78, ep) + popUp + sk.y;
-      camZ = lerp(isVert ? 3.25 : 2.55, isVert ? 2.55 : 1.98, ep);
+      camX = lerp(isVert ? 1.2 : 1.75, isVert ? 0.65 : 1.08, ep) + sk.x;
+      camY = lerp(2.15, 1.88, ep) + popUp + sk.y;
+      camZ = lerp(isVert ? 4.05 : 3.35, isVert ? 3.35 : 2.75, ep);
       lookX = 0;
-      lookY = lerp(1.18, 1.56, ep);
+      lookY = lerp(1.22, 1.48, ep);
       lookZ = -0.12;
       roll = 0.02 + sk.roll;
-      fov = isVert ? 54 : 42;
+      fov = isVert ? 56 : 46;
 
       const dtF = t - 10.0;
       if (dtF >= 0) {
         const fl = Math.exp(-dtF * 12);
-        gu.uFlash.value = fl * 0.58;
+        gu.uFlash.value = fl * 0.26;
         gu.uFlashColor.value.set('#d4ffff');
-        gu.uChromatic.value = fl * 0.009;
+        gu.uChromatic.value = fl * 0.007;
       }
-      this.post.bloom.strength = 0.66 + (dtF >= 0 ? Math.exp(-dtF * 7) * 0.34 : 0);
+      this.post.bloom.strength = 0.26 + (dtF >= 0 ? Math.exp(-dtF * 7) * 0.14 : 0);
       gu.uShadowTint.value.set('#1f1208');
       gu.uHighlightTint.value.set('#fff3d4');
       gu.uTintAmount.value = 0.18;
@@ -839,11 +840,11 @@ export class TrailerEngine {
       const dtS = t - 11.0;
       if (dtS >= 0) {
         const fl = Math.exp(-dtS * 14);
-        gu.uFlash.value = fl * 0.62;
+        gu.uFlash.value = fl * 0.26;
         gu.uFlashColor.value.set('#ffe4a8');
-        gu.uChromatic.value = fl * 0.015 + whip * 0.01;
+        gu.uChromatic.value = fl * 0.012 + whip * 0.008;
       }
-      this.post.bloom.strength = 0.72 + (dtS >= 0 ? Math.exp(-dtS * 7) * 0.35 : 0);
+      this.post.bloom.strength = 0.28 + (dtS >= 0 ? Math.exp(-dtS * 7) * 0.14 : 0);
       gu.uShadowTint.value.set('#0c1f24');
       gu.uHighlightTint.value.set('#ffd9b0');
       gu.uTintAmount.value = 0.22;
@@ -857,22 +858,22 @@ export class TrailerEngine {
       const isDrop = t >= 12.0;
       const dt = t - 12.0;
 
-      this.sky.setPalette('#050408', '#140b0e', isDrop ? '#3b1806' : '#1b0c06', '#060305', '#ff9d2e', [0, 0.08, -1], isDrop ? 0.65 : 0.22);
+      this.sky.setPalette('#050408', '#140b0e', isDrop ? '#3b1806' : '#1b0c06', '#060305', '#ff9d2e', [0, 0.08, -1], isDrop ? 0.5 : 0.22);
       this.fog.color.set('#0e0708');
       this.fog.density = 0.022;
       this.hemiLight.color.set('#ffd28a');
       this.hemiLight.groundColor.set('#2b1104');
-      this.hemiLight.intensity = isDrop ? 0.85 : 0.28;
+      this.hemiLight.intensity = isDrop ? 0.65 : 0.24;
       this.keyLight.color.set('#fff3d4');
-      this.keyLight.intensity = isDrop ? 2.4 : 0.5;
+      this.keyLight.intensity = isDrop ? 1.2 : 0.35;
       this.keyLight.position.set(-4, 7, 11);
       this.setShadowBounds(0, 0, 0, 12);
       this.rimLight.color.set('#ff9e2c');
-      this.rimLight.intensity = isDrop ? 3.2 : 0.4;
+      this.rimLight.intensity = isDrop ? 1.65 : 0.3;
       this.rimLight.position.set(0, 3, -9);
       this.rimLight.target.position.set(0, 0.4, 0);
-      this.scene.environmentIntensity = isDrop ? 0.92 : 0.2;
-      this.renderer.toneMappingExposure = isDrop ? 1.18 : 0.95;
+      this.scene.environmentIntensity = isDrop ? 0.5 : 0.16;
+      this.renderer.toneMappingExposure = isDrop ? 0.98 : 0.9;
 
       if (!isDrop) {
         // Shot 8: Rapid anticipation pull-back (11.50..12.00s)
@@ -886,7 +887,7 @@ export class TrailerEngine {
         fov = isVert ? 56 : 42;
         gu.uVignette.value = lerp(0.45, 0.88, p);
         gu.uChromatic.value = p * 0.008;
-        this.post.bloom.strength = 0.58 + p * 0.35;
+        this.post.bloom.strength = 0.24 + p * 0.14;
       } else {
         // Shot 9: Heavy damped shake -> majestic slow push-in (12.00..15.00s)
         const sk = impactShake(t, 12.0, 0.62, 0.42, 7);
@@ -903,11 +904,11 @@ export class TrailerEngine {
         fov = isVert ? 56 : 42;
 
         const slam = Math.exp(-dt * 7.5);
-        gu.uFlash.value = slam * 0.72;
+        gu.uFlash.value = slam * 0.34;
         gu.uFlashColor.value.set('#ffefc2');
-        gu.uChromatic.value = slam * 0.016;
+        gu.uChromatic.value = slam * 0.012;
         gu.uVignette.value = lerp(0.46, 0.34, smoothstep(0, 0.7, dt));
-        this.post.bloom.strength = 0.58 + slam * 0.55;
+        this.post.bloom.strength = 0.26 + slam * 0.18;
         gu.uShadowTint.value.set('#140a08');
         gu.uHighlightTint.value.set('#fff0cf');
         gu.uTintAmount.value = 0.16;

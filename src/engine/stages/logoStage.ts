@@ -69,19 +69,25 @@ function createTaglineTexture(text: string, theme: ThemePreset): THREE.CanvasTex
   const clean = text.trim().toUpperCase().slice(0, 42);
   if (!clean) return null;
   const c = document.createElement('canvas');
-  c.width = 1400;
-  c.height = 160;
+  c.width = 2048;
+  c.height = 180;
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, c.width, c.height);
 
-  ctx.font = '800 50px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Spaced tracking
+  // Spaced tracking, auto-sized so long taglines never clip horizontally
   const spaced = clean.split('').join(' ');
-  const metrics = ctx.measureText(spaced);
-  const tw = metrics.width;
+  let fontSize = 54;
+  ctx.font = `800 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+  let tw = ctx.measureText(spaced).width;
+  const maxTextW = c.width - 360;
+  if (tw > maxTextW) {
+    fontSize = Math.max(22, Math.floor(fontSize * (maxTextW / tw)));
+    ctx.font = `800 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+    tw = ctx.measureText(spaced).width;
+  }
   const cx = c.width / 2;
   const cy = c.height / 2;
 
@@ -132,10 +138,10 @@ export function createLogoStage(
   const floorMat = new THREE.MeshStandardMaterial({
     map: floorTex,
     color: '#17121b',
-    roughness: 0.18,
-    metalness: 0.72,
-    emissive: new THREE.Color('#4a1f05'),
-    emissiveIntensity: 0.18,
+    roughness: 0.78,
+    metalness: 0.08,
+    emissive: new THREE.Color('#2e1103'),
+    emissiveIntensity: 0.14,
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(56, 40), floorMat);
   floor.rotation.x = -Math.PI / 2;
@@ -181,7 +187,7 @@ export function createLogoStage(
 
   // Optional crossed 3D diamond swords crest behind the logo
   const swordCrest = new THREE.Group();
-  swordCrest.position.set(0, 0.52, -1.55);
+  swordCrest.position.set(0, 0.56, -1.85);
   const swL = createDiamondSword(3.35, true);
   swL.position.set(-1.35, -1.45, 0);
   swL.rotation.set(0, 0, -0.02);
@@ -253,7 +259,7 @@ export function createLogoStage(
   const ring2 = makeRing(new THREE.Color(2.4, 1.1, 0.25));
 
   // Dedicated hero logo 3-point + fire under-glow lights
-  const keyLight = new THREE.DirectionalLight('#fff2d4', 3.4);
+  const keyLight = new THREE.DirectionalLight('#fff2d4', 0.65);
   keyLight.position.set(-4.5, 8.5, 9.5);
   const rimLight = new THREE.PointLight('#ffbb42', 0, 26, 1.4);
   rimLight.position.set(0, 1.2, -3.5);
@@ -323,13 +329,13 @@ export function createLogoStage(
   dustMesh.frustumCulled = false;
   group.add(dustMesh);
   const dustSeeds = Array.from({ length: dustCount }, () => ({
-    x0: (rand() - 0.5) * 7.2,
-    vx: (rand() - 0.5) * 7.8,
-    vy: 0.35 + rand() * 2.2,
-    vz: (rand() - 0.3) * 4.8,
-    s: 0.45 + rand() * 1.15,
-    rx: (rand() - 0.5) * 3.2,
-    ry: (rand() - 0.5) * 3.2,
+    x0: (rand() - 0.5) * 7.6,
+    vx: (rand() - 0.5) * 8.2,
+    vy: 0.12 + rand() * 0.62,
+    vz: (rand() - 0.5) * 3.0,
+    s: 0.28 + rand() * 0.55,
+    rx: (rand() - 0.5) * 3.0,
+    ry: (rand() - 0.5) * 3.0,
   }));
 
   // 64 tumbling molten-gold & obsidian mini-voxel chips on slam impact
@@ -367,8 +373,8 @@ export function createLogoStage(
     opacity: 0,
     depthWrite: false,
   });
-  const tagPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 0.86), tagMat);
-  tagPlane.position.set(0, -1.08, 0.35);
+  const tagPlane = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 0.78), tagMat);
+  tagPlane.position.set(0, -1.24, 0.35);
   tagPlane.visible = tagTex !== null;
   group.add(tagPlane);
 
@@ -456,10 +462,10 @@ export function createLogoStage(
         singMat.opacity = blackout ? 0 : 0.25 + p * 0.85;
         const ss = lerp(0.4, 2.2, p) * (1 - p * 0.65);
         singularity.scale.setScalar(Math.max(0.12, ss));
-        auraMat.opacity = blackout ? 0 : ep * 0.45;
-        aura.scale.setScalar(lerp(9.0, 1.4, ep));
-        rimLight.intensity = blackout ? 0 : ep * 38;
-        fireUnder.intensity = blackout ? 0 : ep * 22;
+        auraMat.opacity = blackout ? 0 : ep * 0.3;
+        aura.scale.setScalar(lerp(8.0, 1.4, ep));
+        rimLight.intensity = blackout ? 0 : ep * 12;
+        fireUnder.intensity = blackout ? 0 : ep * 7;
         specSweep.intensity = 0;
 
         // Embers reverse-suck violently inward toward (0, 0.45, 0)
@@ -532,25 +538,25 @@ export function createLogoStage(
         sunburst.rotation.z = dt * 0.16;
         sunburst.scale.setScalar(lerp(0.4, isVertical ? 0.95 : 1.35, easeOutExpo(clamp(dt / 0.35, 0, 1))));
         for (let i = 0; i < rays.length; i++) {
-          const base = i % 2 === 0 ? 0.26 : 0.15;
-          rays[i].uniforms.uOpacity.value = base + slamFlash * 0.42;
+          const base = i % 2 === 0 ? 0.13 : 0.07;
+          rays[i].uniforms.uOpacity.value = base + slamFlash * 0.2;
         }
-        auraMat.opacity = 0.55 + slamFlash * 0.55 + Math.sin(dt * 4.5) * 0.06;
-        const as = (isVertical ? 7.8 : 12.2) + slamFlash * 4.5;
-        aura.scale.set(as * 1.25, as * 0.78, 1);
+        auraMat.opacity = 0.28 + slamFlash * 0.26 + Math.sin(dt * 4.5) * 0.04;
+        const as = (isVertical ? 7.2 : 10.6) + slamFlash * 3.0;
+        aura.scale.set(as * 1.25, as * 0.72, 1);
 
-        (bounceGlow.material as THREE.MeshBasicMaterial).opacity = 0.42 + slamFlash * 0.45;
-        rimLight.intensity = 62 + slamFlash * 90;
-        fireUnder.intensity = 42 + slamFlash * 55 + Math.sin(dt * 19) * 6;
-        word.bevelMat.emissiveIntensity = 0.45 + slamFlash * 1.15;
-        word.frontMat.emissiveIntensity = 0.24 + slamFlash * 0.65;
+        (bounceGlow.material as THREE.MeshBasicMaterial).opacity = 0.26 + slamFlash * 0.22;
+        rimLight.intensity = 10 + slamFlash * 14;
+        fireUnder.intensity = 6.5 + slamFlash * 10 + Math.sin(dt * 19) * 1.4;
+        word.bevelMat.emissiveIntensity = 0.22 + slamFlash * 0.32;
+        word.frontMat.emissiveIntensity = 0.08 + slamFlash * 0.16;
 
         // Diagonal glossy specular sheen sweep across letters (12.92..13.92s)
         const shP = clamp((dt - 0.92) / 1.0, 0, 1);
         word.sheenUniforms.uProgress.value = shP;
         const shActive = dt >= 0.92 && dt <= 1.92;
-        word.sheenUniforms.uOpacity.value = shActive ? Math.sin(shP * Math.PI) * 0.95 : 0;
-        specSweep.intensity = shActive ? Math.sin(shP * Math.PI) * 48 : 0;
+        word.sheenUniforms.uOpacity.value = shActive ? Math.sin(shP * Math.PI) * 0.38 : 0;
+        specSweep.intensity = shActive ? Math.sin(shP * Math.PI) * 3.8 : 0;
         specSweep.position.x = lerp(-6.5, 6.5, shP);
 
         // Dual expanding golden shockwave rings
@@ -574,7 +580,7 @@ export function createLogoStage(
           tagMat.opacity = tp * 0.95;
           const tScale = isVertical ? 0.56 : 0.92;
           tagPlane.scale.set(tScale * lerp(0.92, 1.0, tp), tScale, 1);
-          tagPlane.position.y = (isVertical ? -0.58 : -1.04) - (1 - tp) * 0.28;
+          tagPlane.position.y = (isVertical ? -0.64 : -1.24) - (1 - tp) * 0.24;
         }
 
         // Fire & rising embers (burst half + continuous swirling rising embers half)
@@ -606,15 +612,15 @@ export function createLogoStage(
           }
         }
 
-        // Billowing blocky dust clouds erupting along the floor
-        const dLife = 1.95;
+        // Billowing blocky dust clouds hugging the obsidian floor so AYRUX stays razor-clear
+        const dLife = 1.25;
         const showDust = dt < dLife;
         dustMesh.visible = showDust;
         if (showDust) {
           const p = dt / dLife;
           const ep = easeOutQuad(p);
-          const env = Math.sin(Math.min(1, p * 1.05) * Math.PI) * (1 - p * 0.35);
-          dustMat.opacity = clamp(env * 0.78, 0, 0.78);
+          const env = Math.sin(Math.min(1, p * 1.05) * Math.PI) * (1 - p * 0.45);
+          dustMat.opacity = clamp(env * 0.36, 0, 0.36);
           for (let i = 0; i < dustCount; i++) {
             const d = dustSeeds[i];
             _dummy.position.set(

@@ -155,7 +155,7 @@ export function createValleyStage(textures: BlockTexturePack): ValleyStage {
   for (const [tx, tz, kind] of treeCoords) {
     if (tx < minX + 2 || tx > maxX - 2 || tz < minZ + 2 || tz > maxZ - 2) continue;
     const h = heights[idx(tx, tz)];
-    if (h <= waterY || h >= 19) continue;
+    if (h <= waterY || h >= 14) continue;
     if (kind === 'spruce') {
       addSpruceTree(oakLogB, spruceLeafB, tx, h + 1, tz, 6 + Math.floor(rand() * 3));
     } else if (kind === 'birch') {
@@ -247,18 +247,18 @@ export function createValleyStage(textures: BlockTexturePack): ValleyStage {
   }
 
   // Iconic square sunrise Minecraft sun
-  const sun = createSquareSun(11.5, textures.glowSprite);
-  sun.position.set(-4.5, 19.5, -82);
+  const sun = createSquareSun(10.5, textures.glowSprite);
+  sun.position.set(-10.5, 22.0, -82);
   sun.lookAt(0, 10, 0);
   group.add(sun);
 
   // Warm volumetric sunrise god-ray shafts streaming through the mountain saddle
   const rays: GodRayMaterial[] = [];
   const raySpecs: [number, number, number, number, number, number][] = [
-    [-8, 14, -22, 11, 48, 0.34],
-    [-1, 15, -26, 14, 54, 0.26],
-    [7, 13, -20, 10, 44, 0.3],
-    [1.5, 11.5, -4, 6.5, 22, 0.22],
+    [-9, 15, -24, 10, 44, 0.11],
+    [-2, 16, -28, 12, 48, 0.08],
+    [6, 14, -22, 9, 40, 0.1],
+    [-2.5, 13.0, -7, 5.5, 20, 0.06],
   ];
   for (const [rx, ry, rz, rw, rh, op] of raySpecs) {
     const gr = createGodRayMaterial('#ffd185', op);
@@ -271,10 +271,10 @@ export function createValleyStage(textures: BlockTexturePack): ValleyStage {
 
   // Drifting blocky sunrise clouds
   const cloudMat = new THREE.MeshStandardMaterial({
-    color: '#fff1db',
-    emissive: '#ffbe78',
-    emissiveIntensity: 0.32,
-    roughness: 0.9,
+    color: '#ffe6c7',
+    emissive: '#e89d58',
+    emissiveIntensity: 0.12,
+    roughness: 0.94,
     transparent: true,
     opacity: 0.88,
   });
@@ -324,7 +324,7 @@ export function createValleyStage(textures: BlockTexturePack): ValleyStage {
       waterTex.offset.x = Math.sin(t * 0.6) * 0.08;
       wfTex.offset.y = t * 1.45;
       // Subtle sun climb during Shots 1–2
-      sun.position.y = 18.2 + t * 0.65;
+      sun.position.y = 20.5 + t * 0.55;
       for (const r of rays) r.uniforms.uTime.value = t;
       for (const c of clouds) {
         c.mesh.position.x = c.spec.x + t * c.spec.speed;

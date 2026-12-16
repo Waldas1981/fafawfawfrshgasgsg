@@ -31,12 +31,12 @@ const SLASH_FRAG = /* glsl */ `
     float taper = sin(clamp((vUv.x - tail) / max(0.001, head - tail), 0.0, 1.0) * 3.14159);
     float widthMask = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.78, vUv.y);
     float outerEdge = smoothstep(0.68, 0.96, vUv.y);
-    float alpha = along * widthMask * taper * uFade;
+    float alpha = along * widthMask * taper * uFade * 0.82;
     if (alpha < 0.004) discard;
-    vec3 goldTail = vec3(2.4, 1.15, 0.25);
-    vec3 cyanCore = vec3(0.45, 2.35, 2.6);
-    vec3 whiteHot = vec3(2.8, 2.9, 3.0);
-    vec3 col = mix(goldTail, cyanCore, smoothstep(0.2, 0.8, vUv.y));
+    vec3 goldTail = vec3(0.95, 0.45, 0.08);
+    vec3 cyanCore = vec3(0.18, 0.88, 1.0);
+    vec3 whiteHot = vec3(1.15, 1.2, 1.25);
+    vec3 col = mix(goldTail, cyanCore, smoothstep(0.25, 0.82, vUv.y));
     col = mix(col, whiteHot, outerEdge * along);
     gl_FragColor = vec4(col, alpha);
   }
@@ -49,8 +49,8 @@ function createSlashArcGeometry(): THREE.BufferGeometry {
   const indices: number[] = [];
   const startAngle = Math.PI * 0.72;
   const endAngle = -Math.PI * 0.28;
-  const innerR = 1.05;
-  const outerR = 2.45;
+  const innerR = 1.52;
+  const outerR = 2.26;
 
   for (let i = 0; i <= segs; i++) {
     const u = i / segs;
@@ -130,7 +130,7 @@ export function createFightStage(textures: BlockTexturePack): FightStage {
     map: lavaTex,
     emissive: '#ff5a14',
     emissiveMap: lavaTex,
-    emissiveIntensity: 1.8,
+    emissiveIntensity: 1.25,
     roughness: 0.3,
   });
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(36, 28), lavaMat);
@@ -150,9 +150,9 @@ export function createFightStage(textures: BlockTexturePack): FightStage {
   }
 
   // Intense teal-vs-orange dramatic combat lighting
-  const lavaLight = new THREE.PointLight('#ff5a18', 75, 22, 1.4);
+  const lavaLight = new THREE.PointLight('#ff5a18', 15, 22, 1.4);
   lavaLight.position.set(0.5, -0.4, 2.2);
-  const rimBack = new THREE.PointLight('#1effa8', 58, 22, 1.4);
+  const rimBack = new THREE.PointLight('#1effa8', 17, 22, 1.4);
   rimBack.position.set(0.5, 3.6, -4.8);
   const slashLight = new THREE.PointLight('#68ffff', 0, 14, 1.4);
   slashLight.position.set(0.4, 1.2, 0.9);
@@ -192,14 +192,14 @@ export function createFightStage(textures: BlockTexturePack): FightStage {
 
   // Shockwave ring on slash impact (t = 11.00s)
   const ringMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.5, 1.6, 0.55),
+    color: new THREE.Color(1.0, 0.72, 0.26),
     transparent: true,
     opacity: 0,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const shockRing = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.32, 32), ringMat);
+  const shockRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 32), ringMat);
   shockRing.position.set(0.95, 1.1, 0.05);
   shockRing.rotation.y = -0.35;
   group.add(shockRing);
@@ -259,7 +259,7 @@ export function createFightStage(textures: BlockTexturePack): FightStage {
     zombie,
     update: (t: number) => {
       lavaTex.offset.y = t * 0.14;
-      lavaLight.intensity = 68 + Math.sin(t * 17) * 14;
+      lavaLight.intensity = 14 + Math.sin(t * 17) * 3;
 
       const slashTime = 11.0; // F330 Beat 23
       const dt = t - slashTime;
@@ -293,10 +293,10 @@ export function createFightStage(textures: BlockTexturePack): FightStage {
 
       if (dt >= 0) {
         const burst = Math.exp(-dt * 9.5);
-        slashLight.intensity = burst * 120;
+        slashLight.intensity = burst * 10;
         shockRing.visible = dt < 0.35;
-        shockRing.scale.setScalar(0.6 + easeOutCubic(clamp(dt / 0.32, 0, 1)) * 5.2);
-        ringMat.opacity = clamp(1 - dt / 0.32, 0, 1) * 0.85;
+        shockRing.scale.setScalar(0.6 + easeOutCubic(clamp(dt / 0.32, 0, 1)) * 4.4);
+        ringMat.opacity = clamp(1 - dt / 0.32, 0, 1) * 0.44;
       } else {
         slashLight.intensity = 0;
         shockRing.visible = false;

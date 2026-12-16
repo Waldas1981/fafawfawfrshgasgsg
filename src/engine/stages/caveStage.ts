@@ -77,13 +77,12 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
       deepB.add(x, -0.5, z);
     }
   }
-  // Carved rock backdrop behind the target emerald ore block at x = 7.4
+  // Carved rock backdrop behind the target emerald ore block at x = 7.4 (front side open for camera)
   const alcoveBlocks: [number, number, number, boolean][] = [
     [7.4, 0.5, -4.2, false], [7.4, 1.5, -4.2, true], [7.4, 2.5, -4.2, false],
     [7.4, 0.5, -3.2, true], [7.4, 1.5, -3.2, false], [7.4, 2.5, -3.2, true],
-    [7.4, 0.5, -2.2, false], [7.4, 1.5, -2.2, true], [7.4, 2.5, -2.2, false],
+    [7.4, 1.5, -2.2, true], [7.4, 2.5, -2.2, false],
     [6.4, 1.85, -3.2, false], [6.4, 0.5, -4.2, true], [6.4, 1.5, -4.2, false],
-    [6.4, 0.5, -2.2, false],
   ];
   for (const [ax, ay, az, isEm] of alcoveBlocks) {
     if (isEm) emOreB.add(ax, ay, az);
@@ -102,7 +101,7 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
     map: textures.emeraldOre,
     emissive: new THREE.Color('#16ff92'),
     emissiveMap: textures.emeraldOreEmissive,
-    emissiveIntensity: 1.9,
+    emissiveIntensity: 1.05,
     roughness: 0.5,
     metalness: 0.15,
   });
@@ -110,7 +109,7 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
     map: textures.diamondOre,
     emissive: new THREE.Color('#38f9ff'),
     emissiveMap: textures.diamondOreEmissive,
-    emissiveIntensity: 1.4,
+    emissiveIntensity: 0.9,
     roughness: 0.5,
   });
 
@@ -141,14 +140,14 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
   // Towering beveled glowing Emerald Crystal spires jutting dramatically around the cavern
   const crystalMat = new THREE.MeshStandardMaterial({
     map: textures.emeraldBlock,
-    emissive: new THREE.Color('#14ff8e'),
+    emissive: new THREE.Color('#10e87e'),
     emissiveMap: textures.emeraldBlockEmissive,
-    emissiveIntensity: 1.85,
-    color: '#6effbe',
-    roughness: 0.12,
+    emissiveIntensity: 0.95,
+    color: '#3ee89b',
+    roughness: 0.16,
     metalness: 0.25,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
   });
   const crystalSpecs: [number, number, number, number, number, number, number][] = [
     [-6.2, 0.8, -5.5, 1.1, 4.8, 0.22, -0.3],
@@ -186,7 +185,7 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
   // Volumetric cyan-emerald skylight shafts pouring down onto central pedestal
   const rays: GodRayMaterial[] = [];
   for (let i = 0; i < 3; i++) {
-    const gr = createGodRayMaterial(i === 1 ? '#64ffcb' : '#26e8a8', 0.26);
+    const gr = createGodRayMaterial(i === 1 ? '#64ffcb' : '#26e8a8', 0.11);
     const rm = new THREE.Mesh(new THREE.PlaneGeometry(5.5 + i * 1.4, 18), gr.mat);
     rm.position.set((i - 1) * 1.2, 7.0, -0.4 + (i % 2) * 0.6);
     rm.rotation.set(0.06, i * 0.65, -0.16);
@@ -195,15 +194,15 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
   }
 
   // Cave emerald point lights for rich bounce across diamond armor
-  const l1 = new THREE.PointLight('#14ff92', 42, 22, 1.5);
+  const l1 = new THREE.PointLight('#14ff92', 11, 22, 1.5);
   l1.position.set(-5.2, 2.8, -4.8);
-  const l2 = new THREE.PointLight('#14ff92', 42, 22, 1.5);
+  const l2 = new THREE.PointLight('#14ff92', 11, 22, 1.5);
   l2.position.set(5.2, 2.8, -6.4);
-  const l3 = new THREE.PointLight('#38f5ff', 30, 18, 1.5);
+  const l3 = new THREE.PointLight('#38f5ff', 8, 18, 1.5);
   l3.position.set(0, 6.2, 1.5);
-  const lPool = new THREE.PointLight('#0ce882', 26, 16, 1.5);
+  const lPool = new THREE.PointLight('#0ce882', 6, 16, 1.5);
   lPool.position.set(0, 0.8, 3.2);
-  const lMine = new THREE.PointLight('#2effa0', 22, 10, 1.5);
+  const lMine = new THREE.PointLight('#2effa0', 7, 10, 1.5);
   lMine.position.set(5.2, 1.6, -2.5);
   group.add(l1, l2, l3, lPool, lMine);
 
@@ -320,11 +319,11 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
     group,
     update: (t: number) => {
       // Crystal shimmer pulse
-      crystalMat.emissiveIntensity = 1.65 + Math.sin(t * 3.4) * 0.25;
-      emOreMat.emissiveIntensity = 1.7 + Math.sin(t * 4.1 + 1.0) * 0.28;
+      crystalMat.emissiveIntensity = 0.88 + Math.sin(t * 3.4) * 0.14;
+      emOreMat.emissiveIntensity = 0.98 + Math.sin(t * 4.1 + 1.0) * 0.16;
       for (const r of rays) r.uniforms.uTime.value = t;
-      l1.intensity = 38 + Math.sin(t * 2.9) * 8;
-      l2.intensity = 38 + Math.cos(t * 3.1) * 8;
+      l1.intensity = 10 + Math.sin(t * 2.9) * 2.2;
+      l2.intensity = 10 + Math.cos(t * 3.1) * 2.2;
 
       // Drift emerald spores
       const sa = spGeo.attributes.position as THREE.BufferAttribute;
@@ -389,7 +388,7 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
       debrisStone.visible = showDebris;
       debrisEm.visible = showDebris;
       xpMesh.visible = showDebris;
-      lMine.intensity = showDebris ? 24 + Math.exp(-dtHit * 9) * 55 : 22;
+      lMine.intensity = showDebris ? 4.5 + Math.exp(-dtHit * 9) * 9 : 4.2;
 
       if (showDebris) {
         const g = -11.5;
