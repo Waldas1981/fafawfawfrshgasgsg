@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import {
   clamp,
   DROP_TIME_SEC,
@@ -130,21 +131,34 @@ export function createLogoStage(
   const group = new THREE.Group();
   let currentTheme = THEME_PRESETS[initialThemeId];
 
-  // Glossy dark obsidian reflective floor plane
-  const floorTex = textures.obsidian.clone();
+  // Razor-sharp noise-free wet chiseled-deepslate mirror floor (Mine-imator 2.0 SSR look!)
+  const floorMirror = new Reflector(new THREE.PlaneGeometry(56, 40), {
+    clipBias: 0.003,
+    textureWidth: 512,
+    textureHeight: 288,
+    color: 0x625773,
+  });
+  floorMirror.rotation.x = -Math.PI / 2;
+  floorMirror.position.set(0, -1.87, -2);
+  group.add(floorMirror);
+
+  const floorTex = textures.chiseledDeepslate.clone();
   floorTex.repeat.set(22, 16);
   floorTex.needsUpdate = true;
   const floorMat = new THREE.MeshStandardMaterial({
     map: floorTex,
-    color: '#17121b',
-    roughness: 0.78,
-    metalness: 0.08,
-    emissive: new THREE.Color('#2e1103'),
-    emissiveIntensity: 0.14,
+    color: '#171320',
+    roughness: 0.88,
+    metalness: 0.04,
+    emissive: new THREE.Color('#1c0b03'),
+    emissiveIntensity: 0.05,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(56, 40), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, -1.85, -2);
+  floor.position.set(0, -1.84, -2);
   floor.receiveShadow = true;
   group.add(floor);
 
@@ -174,7 +188,7 @@ export function createLogoStage(
       { cx: 11, cz: -24, baseY: -2, peakH: 16.0, rx: 9, rz: 6 },
       { cx: 22, cz: -22, baseY: -2, peakH: 13.0, rx: 10, rz: 6 },
     ],
-    { low: '#0d0912', mid: '#171020', snow: '#261a30' },
+    { low: '#1b2038', mid: '#2a3152', snow: '#465078' },
     1.5,
     false,
   );
@@ -576,30 +590,30 @@ export function createLogoStage(
           swordCrest.rotation.z = Math.sin(dt * 1.4) * 0.015;
         }
 
-        // Glowing golden sunburst & aura
-        const slamFlash = Math.exp(-dt * 5.2);
+        // Controlled warm golden sunburst & aura (zero vertical white blowout!)
+        const slamFlash = Math.exp(-dt * 6.0);
         sunburst.rotation.z = dt * 0.16;
         sunburst.scale.setScalar(lerp(0.4, isVertical ? 0.95 : 1.35, easeOutExpo(clamp(dt / 0.35, 0, 1))));
         for (let i = 0; i < rays.length; i++) {
-          const base = i % 2 === 0 ? 0.13 : 0.07;
-          rays[i].uniforms.uOpacity.value = base + slamFlash * 0.2;
+          const base = i % 2 === 0 ? 0.065 : 0.035;
+          rays[i].uniforms.uOpacity.value = base + slamFlash * 0.12;
         }
-        auraMat.opacity = 0.28 + slamFlash * 0.26 + Math.sin(dt * 4.5) * 0.04;
-        const as = (isVertical ? 7.2 : 10.6) + slamFlash * 3.0;
+        auraMat.opacity = 0.14 + slamFlash * 0.18 + Math.sin(dt * 4.5) * 0.025;
+        const as = (isVertical ? 7.2 : 10.6) + slamFlash * 2.4;
         aura.scale.set(as * 1.25, as * 0.72, 1);
 
-        (bounceGlow.material as THREE.MeshBasicMaterial).opacity = 0.26 + slamFlash * 0.22;
-        rimLight.intensity = 10 + slamFlash * 14;
-        fireUnder.intensity = 6.5 + slamFlash * 10 + Math.sin(dt * 19) * 1.4;
-        word.bevelMat.emissiveIntensity = 0.22 + slamFlash * 0.32;
-        word.frontMat.emissiveIntensity = 0.08 + slamFlash * 0.16;
+        (bounceGlow.material as THREE.MeshBasicMaterial).opacity = 0.09 + slamFlash * 0.1;
+        rimLight.intensity = 4.2 + slamFlash * 6.5;
+        fireUnder.intensity = 2.4 + slamFlash * 4.2 + Math.sin(dt * 19) * 0.5;
+        word.bevelMat.emissiveIntensity = 0.1 + slamFlash * 0.2;
+        word.frontMat.emissiveIntensity = 0.05 + slamFlash * 0.1;
 
         // Diagonal glossy specular sheen sweep across letters (12.92..13.92s)
         const shP = clamp((dt - 0.92) / 1.0, 0, 1);
         word.sheenUniforms.uProgress.value = shP;
         const shActive = dt >= 0.92 && dt <= 1.92;
-        word.sheenUniforms.uOpacity.value = shActive ? Math.sin(shP * Math.PI) * 0.38 : 0;
-        specSweep.intensity = shActive ? Math.sin(shP * Math.PI) * 3.8 : 0;
+        word.sheenUniforms.uOpacity.value = shActive ? Math.sin(shP * Math.PI) * 0.24 : 0;
+        specSweep.intensity = shActive ? Math.sin(shP * Math.PI) * 1.6 : 0;
         specSweep.position.x = lerp(-6.5, 6.5, shP);
 
         // Dual expanding golden shockwave rings

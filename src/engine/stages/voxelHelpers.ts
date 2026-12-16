@@ -613,8 +613,8 @@ export function createMinecraftChest(textures: BlockTexturePack): THREE.Group {
 /** Authentic stepped Minecraft Anvil */
 export function createMinecraftAnvil(): THREE.Group {
   const g = new THREE.Group();
-  const iron = new THREE.MeshStandardMaterial({ color: '#474c54', roughness: 0.55, metalness: 0.6 });
-  const topIron = new THREE.MeshStandardMaterial({ color: '#6b7280', roughness: 0.42, metalness: 0.65 });
+  const iron = new THREE.MeshStandardMaterial({ color: '#3b4048', roughness: 0.78, metalness: 0.32 });
+  const topIron = new THREE.MeshStandardMaterial({ color: '#525864', roughness: 0.72, metalness: 0.36 });
   const base = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.75), iron);
   base.position.y = 0.12;
   const waist = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.36, 0.58), iron);

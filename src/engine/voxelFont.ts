@@ -133,29 +133,29 @@ export function buildVoxelWord(
   const root = new THREE.Group();
   const faceTex = createLogoFaceTexture(theme);
 
-  // Heavy dark obsidian-bronze extrusion & iconic Minecraft-logo black border outline
+  // Heavy dark obsidian extrusion & iconic Minecraft-logo black border outline
   const sideMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#1a141f'),
-    metalness: 0.45,
-    roughness: 0.58,
-    emissive: new THREE.Color('#09060d'),
+    color: new THREE.Color('#14101c'),
+    metalness: 0.42,
+    roughness: 0.46,
+    emissive: new THREE.Color('#0b0712'),
     emissiveIntensity: 0.08,
   });
 
   const bevelMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(theme.logoBevel),
-    metalness: 0.58,
+    color: new THREE.Color('#f59e0b'),
+    metalness: 0.52,
     roughness: 0.28,
-    emissive: new THREE.Color(theme.logoEmissive),
-    emissiveIntensity: 0.26,
+    emissive: new THREE.Color('#b45309'),
+    emissiveIntensity: 0.14,
   });
 
   const frontMat = new THREE.MeshStandardMaterial({
     map: faceTex,
-    metalness: 0.42,
-    roughness: 0.34,
-    emissive: new THREE.Color(theme.logoEmissive),
-    emissiveIntensity: 0.16,
+    metalness: 0.36,
+    roughness: 0.32,
+    emissive: new THREE.Color('#92400e'),
+    emissiveIntensity: 0.08,
   });
 
   const sheenUniforms = {

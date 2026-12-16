@@ -30,26 +30,32 @@ const SLASH_VERT = /* glsl */ `
   }
 `;
 
-// Quantized crisp pixelated Minecraft sword-slash sweep arc (no blurry smooth oval!)
+// Sleek smooth Mine-imator 2.0 tapered glowing crescent sword-slash arc (razor-sharp leading edge!)
 const SLASH_FRAG = /* glsl */ `
   uniform float uProgress;
   uniform float uFade;
   varying vec2 vUv;
   void main() {
-    vec2 qUv = vec2(floor(vUv.x * 28.0) / 28.0, floor(vUv.y * 10.0) / 10.0);
     float head = uProgress * 1.18;
-    float tail = max(0.0, head - 0.68);
-    float along = step(tail, qUv.x) * (1.0 - step(head, qUv.x));
-    float taper = sin(clamp((qUv.x - tail) / max(0.001, head - tail), 0.0, 1.0) * 3.14159);
-    float band = step(0.42 + (1.0 - taper) * 0.22, qUv.y) * step(qUv.y, 0.98);
-    float outerEdge = step(0.84, qUv.y);
-    float alpha = along * band * uFade * 0.58;
-    if (alpha < 0.01) discard;
-    vec3 goldTail = vec3(0.95, 0.48, 0.08);
-    vec3 cyanCore = vec3(0.12, 0.86, 1.0);
-    vec3 whiteHot = vec3(1.05, 1.12, 1.15);
-    vec3 col = mix(goldTail, cyanCore, smoothstep(0.42, 0.78, qUv.y));
-    col = mix(col, whiteHot, outerEdge);
+    float tail = max(0.0, head - 0.78);
+    float span = max(0.001, head - tail);
+    float s = (vUv.x - tail) / span;
+    if (s <= 0.0 || s >= 1.0) discard;
+    // Crisp crescent taper (thickest near leading third, needle points at both ends)
+    float taper = sin(pow(s, 0.72) * 3.14159);
+    float innerEdge = 0.96 - taper * 0.62;
+    float inMask = smoothstep(innerEdge - 0.04, innerEdge + 0.09, vUv.y);
+    float outMask = 1.0 - smoothstep(0.95, 1.0, vUv.y);
+    float body = inMask * outMask;
+    if (body < 0.01) discard;
+    float leadEdge = smoothstep(0.78, 0.94, vUv.y) * smoothstep(0.15, 0.85, s);
+    float streak = 0.82 + 0.18 * sin(vUv.y * 42.0 - s * 18.0);
+    float alpha = body * streak * uFade * (0.35 + 0.65 * taper) * 0.92;
+    vec3 goldTail = vec3(1.0, 0.68, 0.16);
+    vec3 cyanCore = vec3(0.18, 0.94, 1.0);
+    vec3 whiteHot = vec3(1.35, 1.4, 1.45);
+    vec3 col = mix(goldTail, cyanCore, smoothstep(0.1, 0.72, s));
+    col = mix(col, whiteHot, leadEdge);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -143,7 +149,7 @@ export function createFightStage(textures: BlockTexturePack): FightStage {
   // Swirling glowing purple-magenta Minecraft Nether Portal plane!
   const portalTex = textures.netherPortal.clone();
   portalTex.needsUpdate = true;
-  portalTex.repeat.set(3, 3.5);
+  portalTex.repeat.set(2, 2.4);
   const portalMat = new THREE.MeshBasicMaterial({
     map: portalTex,
     color: new THREE.Color(0.88, 0.42, 1.18),
@@ -304,17 +310,17 @@ export function createFightStage(textures: BlockTexturePack): FightStage {
       const lt = clamp(t - 10.5, 0, 1.0);
       const hitDt = t - 11.0;
 
-      // Creeper swells & pulses white before slash -> classic Minecraft RED hurt tint & knockback on impact!
+  // Subtle readable Minecraft crimson hurt flash (keeps iconic Creeper green & dark face clear!)
       if (hitDt < 0) {
         const swell = clamp((lt - 0.12) / 0.38, 0, 1);
-        const blink = Math.sin(t * 36) > 0 ? swell : 0;
+        const blink = Math.sin(t * 36) > 0 ? swell * 0.65 : 0;
         creeper.setState(t, swell, blink, 0);
         creeper.root.position.set(1.38 - lt * 0.18, 0, -0.05);
         creeper.root.rotation.z = 0;
       } else {
         const kb = easeOutCubic(clamp(hitDt / 0.35, 0, 1));
-        const hurt = hitDt < 0.26 ? 1 - hitDt / 0.26 : 0;
-        creeper.setState(t, 0.2 * (1 - kb), 0, hurt);
+        const hurt = hitDt < 0.26 ? (1 - hitDt / 0.26) * 0.55 : 0;
+        creeper.setState(t, 0.16 * (1 - kb), 0, hurt);
         creeper.root.position.set(1.28 + kb * 1.45, Math.sin(kb * Math.PI) * 0.48, -0.05 - kb * 0.45);
         creeper.root.rotation.z = -kb * 0.32;
       }

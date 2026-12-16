@@ -237,23 +237,25 @@ export class TrailerEngine {
     this.logo.group.visible = shot.stage === 'logo';
     this.hero.root.visible = shot.stage !== 'logo';
 
-    // Default post-processing parameters (overridden per shot)
+    // Default Mine-imator 2.0 clean post-processing (zero dirty film grain, vibrant crisp colors!)
     const gu = this.post.grade.uniforms;
     gu.uTime.value = t;
     gu.uChromatic.value = 0;
     gu.uFlash.value = 0;
     gu.uFlashColor.value.set('#fff5d6');
-    gu.uVignette.value = 0.32;
-    gu.uGrain.value = 0.024;
-    gu.uContrast.value = 1.08;
-    gu.uSaturation.value = 1.14;
+    gu.uVignette.value = 0.16;
+    gu.uGrain.value = 0.0;
+    gu.uContrast.value = 1.06;
+    gu.uSaturation.value = 1.22;
+    gu.uStreak.value = 0.0;
     gu.uLetterbox.value = this.config.letterbox && !isVert ? 0.11 : 0.0;
-    this.post.bloom.threshold = 0.84;
-    this.post.bloom.strength = 0.22;
-    this.post.bloom.radius = 0.36;
-    this.renderer.toneMappingExposure = 0.98;
-    this.scene.environmentIntensity = 0.55;
-    this.hero.setArmorEmissivePulse(this.config.enchantedGlint ? 0.18 : 0.06);
+    this.post.setDof(10, 20, 0);
+    this.post.bloom.threshold = 0.9;
+    this.post.bloom.strength = 0.14;
+    this.post.bloom.radius = 0.28;
+    this.renderer.toneMappingExposure = 0.96;
+    this.scene.environmentIntensity = 0.45;
+    this.hero.setArmorEmissivePulse(this.config.enchantedGlint ? 0.12 : 0.05);
 
     // Gentle cape wind helper (100% deterministic)
     const capeWind = (amp: number, freq: number): [number, number, number] => [
@@ -279,19 +281,20 @@ export class TrailerEngine {
       const ep = easeInOutCubic(p);
 
       this.valley.update(t);
-      this.sky.setPalette('#122a66', '#6d6aa8', '#f7a554', '#3b281c', '#ffd991', [-0.125, 0.25, -0.96], 0.72);
-      this.fog.color.set('#d99b6a');
-      this.fog.density = 0.0068;
-      this.hemiLight.color.set('#9ec0ff');
-      this.hemiLight.groundColor.set('#5c412d');
-      this.hemiLight.intensity = 0.88;
-      this.keyLight.color.set('#ffd096');
-      this.keyLight.intensity = 2.25;
-      this.renderer.toneMappingExposure = 1.04;
-      this.keyLight.position.set(14, 24, 18);
+      // Rich vivid Mine-imator 2.0 golden-hour sunrise sky (clear azure -> sky blue -> warm peach-gold, ZERO white blowout!)
+      this.sky.setPalette('#0e4ec2', '#459af0', '#f5b062', '#4f7a68', '#ffe49e', [-0.125, 0.25, -0.96], 0.42);
+      this.fog.color.set('#a8cceb');
+      this.fog.density = 0.0034;
+      this.hemiLight.color.set('#a8d4ff');
+      this.hemiLight.groundColor.set('#5c7842');
+      this.hemiLight.intensity = 0.92;
+      this.keyLight.color.set('#ffdca3');
+      this.keyLight.intensity = 1.95;
+      this.renderer.toneMappingExposure = 0.92;
+      this.keyLight.position.set(14, 26, 18);
       this.setShadowBounds(0, 8, 2, 34);
-      this.rimLight.color.set('#ffa33a');
-      this.rimLight.intensity = 1.9;
+      this.rimLight.color.set('#ffbe5c');
+      this.rimLight.intensity = 2.25;
       this.rimLight.position.set(-6, 18, -42);
       this.rimLight.target.position.copy(HERO_CLIFF_POS);
 
@@ -315,18 +318,24 @@ export class TrailerEngine {
         headRot: [-0.08, -0.08, 0],
         leftArmRot: [0.05, 0, 0.12],
         rightArmRot: [0.08, 0, -0.14],
-        leftLegRot: [-0.06, 0.08, -0.05],
-        rightLegRot: [0.08, -0.08, 0.05],
+        leftLegRot: [-0.08, 0.08, -0.05],
+        rightLegRot: [0.1, -0.08, 0.05],
+        leftElbow: 0.34,
+        rightElbow: 0.42,
+        leftKnee: 0.14,
+        rightKnee: 0.12,
         capeRot: capeWind(0.22, 4.6),
         capeSwayY: Math.sin(t * 2.8) * 0.12,
         tool: 'sword',
-        toolRot: [0.55, 0, 0],
+        toolRot: [0.42, 0, 0],
       });
-      this.post.bloom.strength = 0.22;
-      gu.uShadowTint.value.set('#101d33');
-      gu.uHighlightTint.value.set('#ffe2be');
-      gu.uTintAmount.value = 0.16;
-      gu.uContrast.value = 1.12;
+      this.post.bloom.strength = 0.14;
+      gu.uStreak.value = 0.06;
+      gu.uShadowTint.value.set('#2a4d75');
+      gu.uHighlightTint.value.set('#fff4dc');
+      gu.uTintAmount.value = 0.08;
+      gu.uContrast.value = 1.06;
+      gu.uSaturation.value = 1.24;
     }
 
     // ------------------------------------------------------------------
@@ -337,24 +346,24 @@ export class TrailerEngine {
       const p = clamp(lt / 2.0, 0, 1);
 
       this.valley.update(t);
-      this.sky.setPalette('#162c61', '#7d6296', '#f29e4c', '#3b281c', '#ffdd9e', [-0.14, 0.26, -0.95], 0.72);
-      this.fog.color.set('#d99660');
-      this.fog.density = 0.0088;
-      this.hemiLight.color.set('#93b8f5');
-      this.hemiLight.groundColor.set('#523422');
-      this.hemiLight.intensity = 0.52;
-      // Warm front-side bounce so face & beveled diamond chestplate shine crisply
-      this.keyLight.color.set('#ffd299');
-      this.keyLight.intensity = 1.12;
+      this.sky.setPalette('#0e4ec2', '#459af0', '#f5b062', '#4f7a68', '#ffe49e', [-0.14, 0.26, -0.95], 0.42);
+      this.fog.color.set('#b2d4f0');
+      this.fog.density = 0.0042;
+      this.hemiLight.color.set('#b2d8ff');
+      this.hemiLight.groundColor.set('#5e6d44');
+      this.hemiLight.intensity = 0.72;
+      // Crisp bright Mine-imator front-side key so face, 3D hair bangs & golden-trimmed diamond armor shine!
+      this.keyLight.color.set('#ffe0b0');
+      this.keyLight.intensity = 1.15;
       this.keyLight.position.set(4.5, 13.5, 7.5);
       this.setShadowBounds(0, 10.2, 2, 6);
-      // Blazing sunrise golden rim light right behind Ayrux's right shoulder!
-      this.rimLight.color.set('#ffae42');
-      this.rimLight.intensity = 1.9;
+      // Radiant golden sunrise rim light wrapping Ayrux's shoulder & helmet
+      this.rimLight.color.set('#ffb84d');
+      this.rimLight.intensity = 1.95;
       this.rimLight.position.set(-4.5, 13.5, -6.5);
       this.rimLight.target.position.set(0, 10.5, 2);
-      this.scene.environmentIntensity = 0.36;
-      this.renderer.toneMappingExposure = 0.88;
+      this.scene.environmentIntensity = 0.42;
+      this.renderer.toneMappingExposure = 0.9;
 
       // Low-angle cinematic 38° orbit + gentle push-in
       const ang = lerp(0.58, -0.18, easeInOutCubic(p));
@@ -384,27 +393,35 @@ export class TrailerEngine {
         pelvisY: Math.sin(t * 2.5) * 0.014 - antic * 0.03,
         torsoRot: [-0.04 + antic * 0.05, lerp(-0.18, 0.06, headTurn), 0],
         headRot: [lerp(-0.1, -0.02, headTurn), lerp(-0.46, 0.02, headTurn), lerp(0.06, 0, headTurn)],
-        leftArmRot: [0.06, 0, 0.12],
-        rightArmRot: [lerp(0.18, -0.32, headTurn), lerp(0, -0.18, headTurn), -0.14],
+        leftArmRot: [0.06, 0, 0.14],
+        rightArmRot: [lerp(0.14, -0.52, headTurn), lerp(-0.1, -0.42, headTurn), -0.24],
         leftLegRot: [-0.08, 0.08, -0.05],
         rightLegRot: [0.1, -0.08, 0.05],
+        leftElbow: 0.44,
+        rightElbow: lerp(0.42, 0.62, headTurn),
+        leftKnee: 0.14,
+        rightKnee: 0.12,
         capeRot: capeWind(0.28, 5.4),
         capeSwayY: Math.sin(t * 3.1) * 0.16,
         browAngle: lerp(0.06, 0.34, browDetermined),
         browLift: lerp(0.05, -0.18, browDetermined),
         blink,
         tool: 'sword',
-        toolRot: [lerp(0.5, -0.12, headTurn), 0, 0],
+        toolRot: [lerp(0.25, 0.18, headTurn), 0, -0.22],
         glintIntensity: glint,
       });
 
-      this.post.bloom.strength = 0.22 + glint * 0.1;
+      // Creamy Mine-imator 2.0 52mm portrait Depth-of-Field focused squarely on Ayrux!
+      const focusD = Math.hypot(camX - HERO_CLIFF_POS.x, camY - (HERO_CLIFF_POS.y + 1.35), camZ - HERO_CLIFF_POS.z);
+      this.post.setDof(focusD, 1.85, 7.5);
+      this.post.bloom.strength = 0.14 + glint * 0.09;
+      gu.uStreak.value = 0.06 + glint * 0.22;
       gu.uFlash.value = glint * 0.05;
       gu.uFlashColor.value.set('#fff3d1');
-      gu.uChromatic.value = glint * 0.002;
-      gu.uShadowTint.value.set('#142640');
-      gu.uHighlightTint.value.set('#fff0d6');
-      gu.uTintAmount.value = 0.18;
+      gu.uChromatic.value = 0;
+      gu.uShadowTint.value.set('#26446b');
+      gu.uHighlightTint.value.set('#fff5df');
+      gu.uTintAmount.value = 0.1;
     }
 
     // ------------------------------------------------------------------
@@ -415,18 +432,19 @@ export class TrailerEngine {
       const p = clamp(lt / 2.0, 0, 1);
 
       this.islands.update(t);
-      // Shift sky from radiant morning blue/gold down into glowing emerald abyss mist
+      // Shift sky from crisp vivid Mine-imator azure smoothly into glowing emerald abyss mist
       const deepMix = smoothstep(0.45, 0.98, p);
-      this.sky.setPalette('#104ec4', '#3f9ae8', '#a8d8ff', '#042e21', '#fff4d4', [0.22, 0.45, -0.86], 0.85);
-      const fogA = new THREE.Color('#6ec0f5');
-      const fogB = new THREE.Color('#063d2c');
+      this.sky.setPalette('#1058cc', '#49a6f5', '#8cccf7', '#085239', '#ffefc2', [0.22, 0.45, -0.86], 0.38);
+      const fogA = new THREE.Color('#6dbef0');
+      const fogB = new THREE.Color('#094a34');
       this.fog.color.copy(fogA).lerp(fogB, deepMix);
-      this.fog.density = lerp(0.0085, 0.022, deepMix);
-      this.hemiLight.color.set('#b8e2ff');
-      this.hemiLight.groundColor.set('#0c6e4b');
-      this.hemiLight.intensity = 0.78;
-      this.keyLight.color.set('#fff0d1');
-      this.keyLight.intensity = 1.85;
+      this.fog.density = lerp(0.009, 0.02, deepMix);
+      this.hemiLight.color.set('#bce4ff');
+      this.hemiLight.groundColor.set('#14855c');
+      this.hemiLight.intensity = 0.88;
+      this.keyLight.color.set('#fff0cc');
+      this.keyLight.intensity = 1.9;
+      this.renderer.toneMappingExposure = 0.94;
       this.keyLight.position.set(18, 36, 14);
       this.setShadowBounds(0, 6, -4, 28);
       this.rimLight.color.set('#18ff98');
@@ -441,8 +459,8 @@ export class TrailerEngine {
       const hx = Math.sin(airT * Math.PI * 1.1) * 1.1;
       const hy = 17.5 + Math.sin(clamp(airT * 2.6, 0, Math.PI)) * 1.85 - eAir * 35.5;
       const hz = lerp(10.6, -18.0, airT);
-      // Keep pitch <= 78° (1.36 rad) so Ayrux dives sleekly head-first DOWN-FORWARD with his back & billowing cape toward camera!
-      const divePitch = lerp(0.32, 1.36, easeOutCubic(clamp(airT / 0.45, 0, 1)));
+      // In Three.js Euler XYZ, rotY=PI applies before rotX, so NEGATIVE rotX pitches head-first DOWN-FORWARD (-Z/-Y) with back & cape facing camera!
+      const divePitch = lerp(-0.36, -1.26, easeOutCubic(clamp(airT / 0.45, 0, 1)));
 
       this.hero.applyPose({
         pos: [hx, hy, hz],
@@ -456,6 +474,10 @@ export class TrailerEngine {
         rightArmRot: [airT > 0 ? 0.48 : 0.65 * crouch, 0, airT > 0 ? -0.56 : -0.2],
         leftLegRot: [airT > 0 ? 0.16 : -0.35 * crouch, 0, -0.08],
         rightLegRot: [airT > 0 ? 0.28 : 0.25 * crouch, 0, 0.08],
+        leftElbow: airT > 0 ? 0.45 : 0.72 * crouch,
+        rightElbow: airT > 0 ? 0.45 : 0.72 * crouch,
+        leftKnee: airT > 0 ? 0.35 : 0.85 * crouch,
+        rightKnee: airT > 0 ? 0.58 : 0.72 * crouch,
         capeRot: airT > 0
           ? [0.78 + Math.sin(t * 28) * 0.12, 0.14 + Math.cos(t * 32) * 0.16, 0.12 + Math.sin(t * 36) * 0.18]
           : capeWind(0.25, 6),
@@ -476,9 +498,10 @@ export class TrailerEngine {
       this.post.bloom.strength = 0.22 + deepMix * 0.1;
       // Subtle speed/plunge emerald flash right at cavern entry (p > 0.92)
       const plungeFlash = smoothstep(0.92, 1.0, p);
-      gu.uFlash.value = plungeFlash * 0.24;
+      gu.uFlash.value = plungeFlash * 0.22;
       gu.uFlashColor.value.set('#7affc4');
-      gu.uChromatic.value = 0.002 + deepMix * 0.006;
+      gu.uChromatic.value = 0;
+      gu.uStreak.value = 0.22;
     }
 
     // ------------------------------------------------------------------
@@ -492,19 +515,20 @@ export class TrailerEngine {
       this.sky.setPalette('#03120e', '#051f18', '#0a3b2c', '#020b08', '#42ffb0', [0, 1, 0], 0.35);
       this.fog.color.set('#05261c');
       this.fog.density = 0.036;
-      this.hemiLight.color.set('#4affb8');
-      this.hemiLight.groundColor.set('#092920');
-      this.hemiLight.intensity = 0.72;
-      this.keyLight.color.set('#80fff0');
-      this.keyLight.intensity = 2.0;
+      this.hemiLight.color.set('#b8f5e0');
+      this.hemiLight.groundColor.set('#2c3d32');
+      this.hemiLight.intensity = 0.82;
+      this.keyLight.color.set('#fff2e0'); // warm neutral skylight key so Ayrux's skin stays warm peach (not dark green!)
+      this.keyLight.intensity = 1.85;
+      this.renderer.toneMappingExposure = 0.92;
       this.keyLight.position.set(1.5, 14, 3.0);
       this.setShadowBounds(0, 1.5, 0, 12);
       this.rimLight.color.set('#14ff92');
       this.rimLight.intensity = 2.8;
       this.rimLight.position.set(-4, 4, -10);
       this.rimLight.target.position.set(0, 1, 0);
-      this.scene.environmentIntensity = 0.5;
-      this.renderer.toneMappingExposure = 1.18;
+      this.scene.environmentIntensity = 0.42;
+      this.renderer.toneMappingExposure = 0.94;
 
       // Ayrux drops from skylight and lands on pedestal (0, 0, 0) at t = 7.00s (F210, lt = 0.50s)
       const landLt = 0.5;
@@ -544,8 +568,12 @@ export class TrailerEngine {
         headRot: [crouch * -0.25 + (1 - crouch) * -0.14, headYaw, 0],
         leftArmRot: [crouch * -0.95 + 0.05, 0, crouch * 0.24 + 0.12],
         rightArmRot: [crouch * 0.78 - drawPick * 0.48, 0, -0.18 - crouch * 0.22],
-        leftLegRot: [crouch * -0.85, 0.12, -0.1],
-        rightLegRot: [crouch * 0.65, -0.12, 0.1],
+        leftLegRot: [crouch * -0.95, 0.12, -0.1],
+        rightLegRot: [crouch * 0.55, -0.12, 0.1],
+        leftElbow: crouch * 0.35 + 0.28,
+        rightElbow: crouch * 1.05 + drawPick * 0.65 + 0.25,
+        leftKnee: crouch * 1.48 + 0.14,
+        rightKnee: crouch * 1.25 + 0.12,
         capeRot: [
           0.24 + capeSnap + Math.sin(t * 4) * 0.08,
           0.16 + capeSnap * 0.65 + Math.sin(t * 4 - 1) * 0.08,
@@ -574,11 +602,13 @@ export class TrailerEngine {
       const entryFlash = Math.exp(-lt * 10) * 0.18;
       gu.uFlash.value = entryFlash;
       gu.uFlashColor.value.set('#7affc4');
-      gu.uChromatic.value = Math.exp(-Math.max(0, t - 7.0) * 14) * (t >= 7.0 ? 0.004 : 0);
-      this.post.bloom.strength = 0.28;
-      gu.uShadowTint.value.set('#051f18');
-      gu.uHighlightTint.value.set('#d8fff0');
-      gu.uTintAmount.value = 0.2;
+      gu.uChromatic.value = 0;
+      this.post.setDof(dist, 3.8, 4.0);
+      this.post.bloom.strength = 0.14;
+      gu.uStreak.value = 0.05;
+      gu.uShadowTint.value.set('#083024');
+      gu.uHighlightTint.value.set('#e0fff4');
+      gu.uTintAmount.value = 0.14;
     }
 
     // ------------------------------------------------------------------
@@ -591,11 +621,12 @@ export class TrailerEngine {
       this.sky.setPalette('#03100d', '#041b15', '#093427', '#020806', '#2effa0', [0, 1, 0], 0.25);
       this.fog.color.set('#052119');
       this.fog.density = 0.045;
-      this.hemiLight.color.set('#5effc2');
-      this.hemiLight.groundColor.set('#08241c');
-      this.hemiLight.intensity = 0.82;
-      this.keyLight.color.set('#b8fff4');
-      this.keyLight.intensity = 2.4;
+      this.hemiLight.color.set('#bff5e2');
+      this.hemiLight.groundColor.set('#2b3b30');
+      this.hemiLight.intensity = 0.84;
+      this.keyLight.color.set('#fff2e2');
+      this.keyLight.intensity = 1.95;
+      this.renderer.toneMappingExposure = 0.94;
       this.keyLight.position.set(3.8, 5.5, 1.2);
       this.setShadowBounds(5.6, 1.0, -3.2, 5);
       this.rimLight.color.set('#18ff92');
@@ -652,13 +683,17 @@ export class TrailerEngine {
         headRot: [torsoX * 0.35, -torsoY * 0.4, 0],
         leftArmRot: [armX * 0.55 - 0.3, 0, 0.24],
         rightArmRot: [armX, 0, -0.08],
-        leftLegRot: [-0.28, 0, -0.06],
-        rightLegRot: [0.32, 0, 0.06],
+        leftLegRot: [-0.34, 0, -0.06],
+        rightLegRot: [0.36, 0, 0.06],
+        leftElbow: 0.92,
+        rightElbow: animLt < hitLt ? 0.85 : 0.42,
+        leftKnee: 0.46,
+        rightKnee: 0.52,
         capeRot: animLt < hitLt ? [0.65, 0.4, 0.3] : [0.22, 0.55, 0.72],
         browAngle: 0.38,
         browLift: -0.22,
         tool: 'pickaxe',
-        toolRot: [0.18, 0, 0],
+        toolRot: [0.06, 0, 0],
       });
 
       const sk = impactShake(t, 9.0, 0.34, 0.26, 3);
@@ -675,14 +710,16 @@ export class TrailerEngine {
       const dtH = t - 9.0;
       if (dtH >= 0) {
         const fl = Math.exp(-dtH * 15);
-        gu.uFlash.value = fl * 0.24;
+        gu.uFlash.value = fl * 0.22;
         gu.uFlashColor.value.set('#baffde');
-        gu.uChromatic.value = fl * 0.009;
+        gu.uChromatic.value = fl * 0.0025;
       }
-      this.post.bloom.strength = 0.28;
-      gu.uShadowTint.value.set('#041c15');
-      gu.uHighlightTint.value.set('#d8fff0');
-      gu.uTintAmount.value = 0.2;
+      this.post.setDof(Math.abs(camZ - -3.2), 2.4, 5.8);
+      this.post.bloom.strength = 0.15;
+      gu.uStreak.value = dtH >= 0 ? Math.exp(-dtH * 8) * 0.2 : 0.05;
+      gu.uShadowTint.value.set('#07291e');
+      gu.uHighlightTint.value.set('#e2fff5');
+      gu.uTintAmount.value = 0.14;
     }
 
     // ------------------------------------------------------------------
@@ -694,58 +731,64 @@ export class TrailerEngine {
       this.sky.setPalette('#120c09', '#1e140e', '#301d12', '#0a0705', '#ffaa44', [0, 0.2, -1], 0.2);
       this.fog.color.set('#141010');
       this.fog.density = 0.065;
-      this.hemiLight.color.set('#ffd29c');
-      this.hemiLight.groundColor.set('#261a14');
-      this.hemiLight.intensity = 0.54;
-      this.keyLight.color.set('#ffcf91');
-      this.keyLight.intensity = 1.25;
+      this.hemiLight.color.set('#ffdfb0');
+      this.hemiLight.groundColor.set('#3d2618');
+      this.hemiLight.intensity = 0.62;
+      this.keyLight.color.set('#ffda9e');
+      this.keyLight.intensity = 1.08;
       this.keyLight.position.set(2.5, 4.8, 3.2);
       this.setShadowBounds(0, 0.8, 0, 5);
-      this.rimLight.color.set('#1eff9e');
-      this.rimLight.intensity = 1.4;
+      this.rimLight.color.set('#38f7ff');
+      this.rimLight.intensity = 1.15;
       this.rimLight.position.set(0, 3.2, -4.5);
       this.rimLight.target.position.set(0, 1.2, 0);
+      this.renderer.toneMappingExposure = 0.88;
 
-      // Hero leans over crafting table behind it, then lifts hand to snatch forged sword!
+      // Hero leans over crafting table (helmet OFF to show 3D fluffy hair & sapphire eyes!), then reaches for forged sword!
       const forged = lt >= 0.5;
       const tapPulse = !forged ? Math.abs(Math.sin(lt * Math.PI * 6.5)) : 0;
       const reach = forged ? easeOutBack(clamp((lt - 0.5) / 0.36, 0, 1), 1.3) : 0;
       this.hero.applyPose({
-        pos: [-0.15, 0, -1.08],
-        rotY: 0.08,
-        pelvisY: forged ? reach * 0.06 : -0.08,
-        torsoRot: [forged ? lerp(0.28, -0.06, reach) : 0.26, forged ? reach * 0.14 : 0, 0],
-        headRot: [forged ? lerp(0.32, -0.18, reach) : 0.34, 0, 0],
-        leftArmRot: [forged ? -0.95 - reach * 0.2 : -0.9 - tapPulse * 0.28, 0, 0.2],
-        rightArmRot: [forged ? lerp(-1.1, -1.65, reach) : -1.05 + tapPulse * 0.32, -0.16, -0.18],
+        pos: [-0.18, 0, -1.08],
+        rotY: 0.14,
+        helmetVisible: false,
+        pelvisY: forged ? reach * 0.04 : -0.08,
+        torsoRot: [forged ? lerp(0.24, -0.04, reach) : 0.26, forged ? reach * 0.14 : 0, 0],
+        headRot: [forged ? lerp(0.28, -0.1, reach) : 0.32, forged ? -0.14 : 0, 0],
+        leftArmRot: [forged ? -0.65 - reach * 0.18 : -0.7 - tapPulse * 0.25, 0, 0.22],
+        rightArmRot: [forged ? lerp(-0.85, -1.25, reach) : -0.82 + tapPulse * 0.28, -0.16, -0.2],
+        leftElbow: forged ? 0.92 : 0.85 + tapPulse * 0.2,
+        rightElbow: forged ? 0.82 : 0.95 - tapPulse * 0.2,
         capeRot: capeWind(0.08, 4.0),
-        browAngle: 0.28,
+        browAngle: 0.24,
         tool: 'none',
       });
 
       const sk = impactShake(t, 10.0, 0.3, 0.16, 4);
       const ep = easeOutCubic(clamp(lt / 1.0, 0, 1));
-      const popUp = forged ? easeOutExpo(clamp((lt - 0.5) / 0.35, 0, 1)) * 0.28 : 0;
-      camX = lerp(isVert ? 1.2 : 1.75, isVert ? 0.65 : 1.08, ep) + sk.x;
-      camY = lerp(2.15, 1.88, ep) + popUp + sk.y;
-      camZ = lerp(isVert ? 4.05 : 3.35, isVert ? 3.35 : 2.75, ep);
-      lookX = 0;
-      lookY = lerp(1.22, 1.48, ep);
-      lookZ = -0.12;
+      const popUp = forged ? easeOutExpo(clamp((lt - 0.5) / 0.35, 0, 1)) * 0.2 : 0;
+      camX = lerp(isVert ? 1.25 : 1.85, isVert ? 0.72 : 1.22, ep) + sk.x;
+      camY = lerp(2.08, 1.82, ep) + popUp + sk.y;
+      camZ = lerp(isVert ? 4.35 : 3.65, isVert ? 3.7 : 3.05, ep);
+      lookX = 0.08;
+      lookY = lerp(1.18, 1.38, ep);
+      lookZ = -0.22;
       roll = 0.02 + sk.roll;
-      fov = isVert ? 56 : 46;
+      fov = isVert ? 56 : 48;
 
       const dtF = t - 10.0;
       if (dtF >= 0) {
         const fl = Math.exp(-dtF * 12);
-        gu.uFlash.value = fl * 0.26;
+        gu.uFlash.value = fl * 0.22;
         gu.uFlashColor.value.set('#d4ffff');
-        gu.uChromatic.value = fl * 0.007;
+        gu.uChromatic.value = 0;
       }
-      this.post.bloom.strength = 0.26 + (dtF >= 0 ? Math.exp(-dtF * 7) * 0.14 : 0);
-      gu.uShadowTint.value.set('#1f1208');
-      gu.uHighlightTint.value.set('#fff3d4');
-      gu.uTintAmount.value = 0.18;
+      this.post.setDof(Math.hypot(camX - 0.1, camY - 1.35, camZ - -0.35), 2.1, 7.2);
+      this.post.bloom.strength = 0.13 + (dtF >= 0 ? Math.exp(-dtF * 7) * 0.1 : 0);
+      gu.uStreak.value = dtF >= 0 ? Math.exp(-dtF * 6) * 0.16 + 0.04 : 0.04;
+      gu.uShadowTint.value.set('#2c1a0d');
+      gu.uHighlightTint.value.set('#fff5de');
+      gu.uTintAmount.value = 0.12;
     }
 
     // ------------------------------------------------------------------
@@ -758,11 +801,12 @@ export class TrailerEngine {
       this.sky.setPalette('#0e0712', '#1c0b0e', '#4f1b0a', '#260904', '#ff6a1f', [0, -0.2, -1], 0.35);
       this.fog.color.set('#1a0d10');
       this.fog.density = 0.044;
-      this.hemiLight.color.set('#4affb8');
-      this.hemiLight.groundColor.set('#802408');
-      this.hemiLight.intensity = 0.72;
-      this.keyLight.color.set('#ffba80');
-      this.keyLight.intensity = 2.3;
+      this.hemiLight.color.set('#a8e8d8');
+      this.hemiLight.groundColor.set('#9e3610');
+      this.hemiLight.intensity = 0.85;
+      this.keyLight.color.set('#ffd9b0');
+      this.keyLight.intensity = 2.05;
+      this.renderer.toneMappingExposure = 0.94;
       this.keyLight.position.set(-2.5, 4.5, 4.5);
       this.setShadowBounds(0.4, 1.0, 0, 7);
       this.rimLight.color.set('#28ffa8');
@@ -816,8 +860,12 @@ export class TrailerEngine {
         headRot: [-0.08, -torsoY * 0.55, 0],
         leftArmRot: [0.55, 0, 0.52],
         rightArmRot: [rArmX, rArmY, rArmZ],
-        leftLegRot: [-0.46, 0.15, -0.14],
-        rightLegRot: [0.52, -0.15, 0.14],
+        leftLegRot: [-0.56, 0.15, -0.14],
+        rightLegRot: [0.58, -0.15, 0.14],
+        leftElbow: 0.95,
+        rightElbow: lt < slashLt ? 0.98 : 0.34,
+        leftKnee: 0.78,
+        rightKnee: 0.62,
         capeRot: lt < slashLt ? [0.46, 0.16, 0.08] : [0.68, -0.08, 0.14],
         capeSwayY: lt >= slashLt ? -0.32 : 0.18,
         browAngle: 0.44,
@@ -842,14 +890,17 @@ export class TrailerEngine {
       const dtS = t - 11.0;
       if (dtS >= 0) {
         const fl = Math.exp(-dtS * 14);
-        gu.uFlash.value = fl * 0.26;
+        gu.uFlash.value = fl * 0.24;
         gu.uFlashColor.value.set('#ffe4a8');
-        gu.uChromatic.value = fl * 0.012 + whip * 0.008;
+        gu.uChromatic.value = fl * 0.003;
       }
-      this.post.bloom.strength = 0.28 + (dtS >= 0 ? Math.exp(-dtS * 7) * 0.14 : 0);
-      gu.uShadowTint.value.set('#0c1f24');
-      gu.uHighlightTint.value.set('#ffd9b0');
-      gu.uTintAmount.value = 0.22;
+      // Creamy Mine-imator 2.0 combat bokeh (hero + Creeper sharp, Nether portal & lava glowing soft!)
+      this.post.setDof(Math.hypot(camX - 0.35, camY - 1.05, camZ - 0.1), 2.6, 7.6);
+      this.post.bloom.strength = 0.16 + (dtS >= 0 ? Math.exp(-dtS * 7) * 0.1 : 0);
+      gu.uStreak.value = dtS >= 0 ? Math.exp(-dtS * 6) * 0.22 + 0.05 : 0.04;
+      gu.uShadowTint.value.set('#142a38');
+      gu.uHighlightTint.value.set('#ffe5c4');
+      gu.uTintAmount.value = 0.14;
     }
 
     // ------------------------------------------------------------------
@@ -860,22 +911,22 @@ export class TrailerEngine {
       const isDrop = t >= 12.0;
       const dt = t - 12.0;
 
-      this.sky.setPalette('#06081a', '#16102b', isDrop ? '#4a1d08' : '#1b0c06', '#060305', '#ff9d2e', [0, 0.08, -1], isDrop ? 0.52 : 0.22);
-      this.fog.color.set('#0e0708');
-      this.fog.density = 0.022;
-      this.hemiLight.color.set('#ffd28a');
-      this.hemiLight.groundColor.set('#2b1104');
-      this.hemiLight.intensity = isDrop ? 0.65 : 0.24;
-      this.keyLight.color.set('#fff3d4');
-      this.keyLight.intensity = isDrop ? 1.2 : 0.35;
+      this.sky.setPalette('#09102e', '#1e1b42', isDrop ? '#6e2e0e' : '#241008', '#08050a', '#ff9e2c', [0, 0.12, -1], isDrop ? 0.24 : 0.12);
+      this.fog.color.set('#140d14');
+      this.fog.density = 0.015;
+      this.hemiLight.color.set('#ffd996');
+      this.hemiLight.groundColor.set('#2e1305');
+      this.hemiLight.intensity = isDrop ? 0.62 : 0.24;
+      this.keyLight.color.set('#fff1cc');
+      this.keyLight.intensity = isDrop ? 1.18 : 0.32;
       this.keyLight.position.set(-4, 7, 11);
       this.setShadowBounds(0, 0, 0, 12);
-      this.rimLight.color.set('#ff9e2c');
-      this.rimLight.intensity = isDrop ? 1.65 : 0.3;
+      this.rimLight.color.set('#ff9924');
+      this.rimLight.intensity = isDrop ? 1.45 : 0.28;
       this.rimLight.position.set(0, 3, -9);
       this.rimLight.target.position.set(0, 0.4, 0);
-      this.scene.environmentIntensity = isDrop ? 0.5 : 0.16;
-      this.renderer.toneMappingExposure = isDrop ? 0.98 : 0.9;
+      this.scene.environmentIntensity = isDrop ? 0.48 : 0.14;
+      this.renderer.toneMappingExposure = isDrop ? 0.88 : 0.86;
 
       if (!isDrop) {
         // Shot 8: Rapid anticipation pull-back (11.50..12.00s)
@@ -887,9 +938,9 @@ export class TrailerEngine {
         lookY = 0.42;
         lookZ = 0;
         fov = isVert ? 56 : 42;
-        gu.uVignette.value = lerp(0.45, 0.88, p);
-        gu.uChromatic.value = p * 0.008;
-        this.post.bloom.strength = 0.24 + p * 0.14;
+        gu.uVignette.value = lerp(0.45, 0.82, p);
+        gu.uChromatic.value = p * 0.0015;
+        this.post.bloom.strength = 0.14 + p * 0.08;
       } else {
         // Shot 9: Heavy damped shake -> majestic slow push-in (12.00..15.00s)
         const sk = impactShake(t, 12.0, 0.62, 0.42, 7);
@@ -906,14 +957,15 @@ export class TrailerEngine {
         fov = isVert ? 56 : 42;
 
         const slam = Math.exp(-dt * 7.5);
-        gu.uFlash.value = slam * 0.34;
+        gu.uFlash.value = slam * 0.3;
         gu.uFlashColor.value.set('#ffefc2');
-        gu.uChromatic.value = slam * 0.012;
-        gu.uVignette.value = lerp(0.46, 0.34, smoothstep(0, 0.7, dt));
-        this.post.bloom.strength = 0.26 + slam * 0.18;
-        gu.uShadowTint.value.set('#140a08');
-        gu.uHighlightTint.value.set('#fff0cf');
-        gu.uTintAmount.value = 0.16;
+        gu.uChromatic.value = slam * 0.003;
+        gu.uVignette.value = lerp(0.32, 0.18, smoothstep(0, 0.7, dt));
+        this.post.bloom.strength = 0.14 + slam * 0.12;
+        gu.uStreak.value = 0.05 + slam * 0.16;
+        gu.uShadowTint.value.set('#1a1018');
+        gu.uHighlightTint.value.set('#fff4d6');
+        gu.uTintAmount.value = 0.1;
       }
     }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { clamp, easeOutCubic, easeOutQuad, mulberry32 } from '../../data/timeline';
 import { createGodRayMaterial, type GodRayMaterial } from '../skyAndRays';
 import type { BlockTexturePack } from '../textures';
@@ -206,11 +207,21 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
   lanMine.position.set(6.0, 1.54, -4.2);
   group.add(lan1, lan2, lanMine);
 
-  const warmPoolLight = new THREE.PointLight('#ffb84d', 2.6, 8, 1.9);
-  warmPoolLight.position.set(0, 1.3, -1.8);
+  const warmPoolLight = new THREE.PointLight('#ffd294', 1.5, 9, 1.8);
+  warmPoolLight.position.set(0.2, 1.8, 1.2);
   group.add(warmPoolLight);
 
-  // Subtle emerald underground pool
+  // Mirror-reflective emerald cathedral pool (Mine-imator 2.0 zero-noise reflections!)
+  const poolMirror = new Reflector(new THREE.PlaneGeometry(34, 34), {
+    clipBias: 0.003,
+    textureWidth: 512,
+    textureHeight: 288,
+    color: 0x3ec4a0,
+  });
+  poolMirror.rotation.x = -Math.PI / 2;
+  poolMirror.position.set(0, -0.5, -2);
+  group.add(poolMirror);
+
   const poolTex = textures.water.clone();
   poolTex.needsUpdate = true;
   poolTex.repeat.set(12, 12);
@@ -218,17 +229,18 @@ export function createCaveStage(textures: BlockTexturePack): CaveStage {
     new THREE.PlaneGeometry(34, 34),
     new THREE.MeshStandardMaterial({
       map: poolTex,
-      color: '#0e8f6b',
-      emissive: new THREE.Color('#074d3a'),
-      emissiveIntensity: 0.45,
-      roughness: 0.16,
-      metalness: 0.18,
+      color: '#10b981',
+      emissive: new THREE.Color('#065f46'),
+      emissiveIntensity: 0.28,
+      roughness: 0.42,
+      metalness: 0.06,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.44,
+      depthWrite: false,
     }),
   );
   pool.rotation.x = -Math.PI / 2;
-  pool.position.set(0, -0.48, -2);
+  pool.position.set(0, -0.47, -2);
   pool.receiveShadow = true;
   group.add(pool);
 

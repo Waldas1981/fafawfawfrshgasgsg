@@ -23,17 +23,17 @@ const SKY_FRAG = /* glsl */ `
     float h = d.y;
     vec3 col;
     if (h >= 0.0) {
-      float t1 = smoothstep(0.0, 0.24, h);
-      float t2 = smoothstep(0.18, 0.85, h);
+      float t1 = smoothstep(0.0, 0.22, h);
+      float t2 = smoothstep(0.16, 0.72, h);
       col = mix(uHorizon, uMid, t1);
       col = mix(col, uZenith, t2);
     } else {
-      col = mix(uHorizon, uGround, smoothstep(0.0, -0.45, h));
+      col = mix(uHorizon, uGround, smoothstep(0.0, -0.52, h));
     }
     float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
-    float haloWide = pow(sunDot, 5.0) * 0.24 * uSunPower;
-    float haloTight = pow(sunDot, 38.0) * 0.52 * uSunPower;
-    float horizonGlow = pow(sunDot, 2.2) * exp(-abs(h) * 6.5) * 0.28 * uSunPower;
+    float haloWide = pow(sunDot, 7.0) * 0.12 * uSunPower;
+    float haloTight = pow(sunDot, 48.0) * 0.28 * uSunPower;
+    float horizonGlow = pow(sunDot, 3.0) * exp(-abs(h) * 8.5) * 0.16 * uSunPower;
     col += uSunColor * (haloWide + haloTight + horizonGlow);
     // Crisp tiny square Minecraft pixel stars in darker twilight upper sky
     float skyDark = smoothstep(0.32, 0.05, dot(col, vec3(0.3, 0.5, 0.2)));
@@ -156,13 +156,13 @@ export function createGodRayMaterial(colorHex: string, opacity: number): GodRayM
   return { mat, uniforms };
 }
 
-/** Iconic crisp square Minecraft sun with bright bloomable core + soft halo */
+/** Iconic crisp square Minecraft sun with bright bloomable core + delicate Mine-imator halo */
 export function createSquareSun(size: number, glowSprite: THREE.Texture): THREE.Group {
   const g = new THREE.Group();
   const core = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(1.65, 1.38, 0.95), // Bright crisp square sun for controlled bloom
+      color: new THREE.Color(1.42, 1.24, 0.88), // Crisp radiant square Mine-imator sun (zero blowout!)
       fog: false,
       depthWrite: false,
     }),
@@ -170,11 +170,11 @@ export function createSquareSun(size: number, glowSprite: THREE.Texture): THREE.
   g.add(core);
 
   const rim = new THREE.Mesh(
-    new THREE.PlaneGeometry(size * 1.24, size * 1.24),
+    new THREE.PlaneGeometry(size * 1.22, size * 1.22),
     new THREE.MeshBasicMaterial({
-      color: '#ffd27d',
+      color: '#ffe08a',
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.2,
       blending: THREE.AdditiveBlending,
       fog: false,
       depthWrite: false,
@@ -188,13 +188,13 @@ export function createSquareSun(size: number, glowSprite: THREE.Texture): THREE.
       map: glowSprite,
       color: '#ffbe55',
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.16,
       blending: THREE.AdditiveBlending,
       fog: false,
       depthWrite: false,
     }),
   );
-  halo.scale.set(size * 3.1, size * 3.1, 1);
+  halo.scale.set(size * 3.0, size * 3.0, 1);
   g.add(halo);
   return g;
 }

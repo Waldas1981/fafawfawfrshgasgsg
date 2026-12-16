@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mulberry32 } from '../../data/timeline';
 import { createGodRayMaterial, createSquareSun, type GodRayMaterial } from '../skyAndRays';
 import type { BlockTexturePack } from '../textures';
@@ -111,16 +112,18 @@ export function createValleyStage(textures: BlockTexturePack): ValleyStage {
 
       for (let y = startY; y <= h; y++) {
         if (y === h) {
-          if (h >= 19) world.set(x, y, z, 'snow');
-          else if (h === 18) world.set(x, y, z, 'snow_grass');
-          else if (h >= 14 || (steep && h >= 11)) world.set(x, y, z, rand() < 0.2 ? 'cobble' : 'stone');
+          if (h >= 16) world.set(x, y, z, 'snow');
+          else if (h === 15) world.set(x, y, z, 'snow_grass');
+          else if (h >= 12 || (steep && h >= 10)) world.set(x, y, z, rand() < 0.16 ? 'cobble' : 'stone');
           else if (h <= 2) world.set(x, y, z, rand() < 0.72 ? 'sand' : 'gravel');
           else if (h === 3 && distRiver < 5.6 && rand() < 0.72) world.set(x, y, z, 'sand');
           else world.set(x, y, z, 'grass');
-        } else if (h - y <= 2 && h < 15) {
+        } else if (y >= 16 && h >= 17 && h - y <= 3) {
+          world.set(x, y, z, 'snow');
+        } else if (h - y <= 2 && h < 14) {
           world.set(x, y, z, h <= 3 ? 'sand' : 'dirt');
         } else {
-          world.set(x, y, z, rand() < 0.08 ? 'cobble' : 'stone');
+          world.set(x, y, z, rand() < 0.06 ? 'cobble' : 'stone');
         }
       }
 
@@ -283,21 +286,32 @@ export function createValleyStage(textures: BlockTexturePack): ValleyStage {
   sheep2.rotation.y = -1.1;
   group.add(sheep1, sheep2);
 
-  // Shimmering animated Minecraft river plane
+  // Real planar mirror-reflective Mine-imator river beneath shimmering translucent pixel water!
+  const riverMirror = new Reflector(new THREE.PlaneGeometry(24, 68), {
+    clipBias: 0.003,
+    textureWidth: 512,
+    textureHeight: 288,
+    color: 0x8cc9e8,
+  });
+  riverMirror.rotation.x = -Math.PI / 2;
+  riverMirror.position.set(0.5, 2.66, -6);
+  group.add(riverMirror);
+
   const riverTex = textures.water.clone();
   riverTex.needsUpdate = true;
   riverTex.repeat.set(16, 26);
   const riverMat = new THREE.MeshStandardMaterial({
     map: riverTex,
-    color: '#34b8e6',
-    roughness: 0.22,
-    metalness: 0.08,
+    color: '#2eb5e5',
+    roughness: 0.14,
+    metalness: 0.1,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.42,
+    depthWrite: false,
   });
   const river = new THREE.Mesh(new THREE.PlaneGeometry(24, 68), riverMat);
   river.rotation.x = -Math.PI / 2;
-  river.position.set(0.5, 2.68, -6);
+  river.position.set(0.5, 2.69, -6);
   river.receiveShadow = true;
   group.add(river);
 
@@ -328,7 +342,7 @@ export function createValleyStage(textures: BlockTexturePack): ValleyStage {
     foamBlocks.push(fm);
   }
 
-  // Real terraced snow-capped blocky Minecraft mountain skyline (NO giant flat untextured grey boxes!)
+  // Real terraced snow-capped blocky Minecraft mountain skyline (airy atmospheric blue-slate & crisp snow!)
   const mountains = createSteppedMountainSkyline(
     701,
     [
@@ -337,22 +351,22 @@ export function createValleyStage(textures: BlockTexturePack): ValleyStage {
       { cx: 24, cz: -80, baseY: 0, peakH: 44, rx: 24, rz: 18 },
       { cx: 56, cz: -66, baseY: 0, peakH: 48, rx: 28, rz: 20 },
     ],
-    { low: '#5b5e73', mid: '#7c768f', snow: '#ffeedc' },
+    { low: '#627999', mid: '#8da3bf', snow: '#ffffff' },
     3.6,
     true,
   );
   group.add(mountains.group);
 
-  // Authentic multi-rectangle Minecraft cloud clusters drifting lazily across the sunrise sky!
-  const clouds = createMinecraftCloudClusters(808, 30, 120, -78, 12, 16, '#fff2df', 0.88);
+  // Crisp bright pure-white multi-rectangle Mine-imator cloud clusters drifting across the sunrise sky!
+  const clouds = createMinecraftCloudClusters(808, 30, 120, -78, 12, 16, '#fffdf7', 0.94);
   group.add(clouds.group);
 
-  // Iconic crisp square Minecraft sun sitting centered in the mountain saddle
-  const sun = createSquareSun(11.5, textures.glowSprite);
-  sun.position.set(-10, 22, -92);
+  // Iconic crisp square Minecraft sun floating cleanly above the mountain saddle
+  const sun = createSquareSun(10.8, textures.glowSprite);
+  sun.position.set(-10, 26.5, -92);
   group.add(sun);
 
-  // Soft golden BSL-shader volumetric sunrise god-rays
+  // Soft radiant golden Mine-imator volumetric sunrise god-rays
   const rayMats: GodRayMaterial[] = [];
   const raySpecs: Array<[number, number, number, number, number, number]> = [
     [-16, 17, -42, 12, 48, -0.34],
@@ -362,7 +376,7 @@ export function createValleyStage(textures: BlockTexturePack): ValleyStage {
     [-25, 14, -34, 10, 40, -0.52],
   ];
   for (const [rx, ry, rz, rw, rh, rotZ] of raySpecs) {
-    const gm = createGodRayMaterial('#ffd180', 0.085);
+    const gm = createGodRayMaterial('#ffe0a3', 0.11);
     rayMats.push(gm);
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(rw, rh), gm.mat);
     plane.position.set(rx, ry, rz);

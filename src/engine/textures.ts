@@ -162,15 +162,15 @@ export function createBlockTexturePack(): BlockTexturePack {
     return t;
   };
 
-  // --- Grass top (authentic Jappa Minecraft lush plains green) ---
-  const grassTopPal = ['#7cbd6b', '#72b55d', '#86c674', '#66a852', '#79ba66', '#6eb05a', '#91cf7e'];
+  // --- Grass top (vibrant cohesive Jappa Minecraft plains green — crisp Mine-imator look!) ---
+  const grassTopPal = ['#78c443', '#70ba3c', '#82cd4c', '#69b237', '#7cc746', '#74bf3f', '#89d453'];
   const [gtC, gt] = makeCanvas(16, 16);
   fillNoise(gt, 16, 16, grassTopPal, 101);
   const rGt = mulberry32(102);
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 20; i++) {
     const x = Math.floor(rGt() * 14);
     const y = Math.floor(rGt() * 15);
-    gt.fillStyle = rGt() > 0.48 ? '#9ad886' : '#589645';
+    gt.fillStyle = rGt() > 0.45 ? '#91db5a' : '#5ea32f';
     gt.fillRect(x, y, 2, 1);
   }
   const grassTop = track(toPixelTexture(gtC));
@@ -194,7 +194,7 @@ export function createBlockTexturePack(): BlockTexturePack {
   dCtx.fillRect(13, 5, 1, 1);
   const dirt = track(toPixelTexture(dC));
 
-  // --- Grass side (iconic jagged overhanging plains grass over earthy dirt) ---
+  // --- Grass side (iconic jagged overhanging plains grass over warm earthy dirt) ---
   const [gsC, gs] = makeCanvas(16, 16);
   gs.drawImage(dC, 0, 0);
   const fringe = [3, 4, 2, 5, 4, 3, 2, 6, 4, 3, 5, 3, 2, 4, 5, 3];
@@ -204,14 +204,14 @@ export function createBlockTexturePack(): BlockTexturePack {
     for (let y = 0; y < depth; y++) {
       gs.fillStyle =
         y === 0
-          ? '#82c270'
+          ? '#82cd4c'
           : y === depth - 1
-            ? '#528d40'
+            ? '#529429'
             : grassTopPal[Math.floor(rGs() * grassTopPal.length)];
       gs.fillRect(x, y, 1, 1);
     }
     if (depth < 16) {
-      gs.fillStyle = '#5a3d27';
+      gs.fillStyle = '#5e4029';
       gs.fillRect(x, depth, 1, 1);
     }
   }
@@ -710,10 +710,11 @@ export function createBlockTexturePack(): BlockTexturePack {
     for (let x = 0; x < 16; x++) {
       const dx = x - 7.5;
       const dy = y - 7.5;
-      const w1 = Math.sin(dx * 0.55 + Math.cos(dy * 0.48) * 1.4);
-      const w2 = Math.cos(dy * 0.62 - dx * 0.35);
+      const w1 = Math.sin(dx * 0.42 + Math.cos(dy * 0.42) * 1.15);
+      const w2 = Math.cos(dy * 0.48 - dx * 0.32);
       const v = (w1 + w2) * 0.25 + 0.5;
-      np.fillStyle = v > 0.78 ? '#c084fc' : v > 0.52 ? '#9333ea' : v > 0.26 ? '#6b21a8' : '#3b0764';
+      np.fillStyle =
+        v > 0.78 ? '#d8b4fe' : v > 0.58 ? '#c084fc' : v > 0.38 ? '#a855f7' : v > 0.2 ? '#9333ea' : '#7e22ce';
       np.fillRect(x, y, 1, 1);
     }
   }
@@ -867,54 +868,64 @@ export function createBlockTexturePack(): BlockTexturePack {
     fireFrames.push(track(toPixelTexture(fc, true, THREE.ClampToEdgeWrapping)));
   }
 
-  // --- Diamond armor plate, bump, roughness (authentic satin Minecraft diamond!) ---
+  // --- Diamond armor plate, bump, roughness (sleek luminous Jappa 1.20+ diamond + crisp sheen!) ---
   const [daC, da] = makeCanvas(16, 16);
-  fillNoise(da, 16, 16, ['#33ebcb', '#2bd4b7', '#45f2d4', '#22baa1', '#5ef7dc'], 121);
-  da.fillStyle = '#c2fff5';
-  da.fillRect(0, 0, 16, 1); da.fillRect(0, 0, 1, 16); da.fillRect(1, 1, 13, 1);
-  da.fillStyle = '#115d63';
-  da.fillRect(0, 15, 16, 1); da.fillRect(15, 0, 1, 16); da.fillRect(1, 14, 14, 1);
+  fillNoise(da, 16, 16, ['#41ebd2', '#35dec5', '#52f2da', '#2cccb4', '#63f7e1'], 121);
+  // Soft vertical metallic highlight sheen
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      if ((x + y) >= 4 && (x + y) <= 7) {
+        da.fillStyle = 'rgba(210, 255, 248, 0.28)';
+        da.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  da.fillStyle = '#cffff7';
+  da.fillRect(0, 0, 16, 1); da.fillRect(0, 0, 1, 16);
+  da.fillStyle = '#187c82';
+  da.fillRect(0, 15, 16, 1); da.fillRect(15, 0, 1, 16);
   const diamondArmorPlate = track(toPixelTexture(daC, true, THREE.ClampToEdgeWrapping));
 
   const [dabC, dab] = makeCanvas(16, 16);
-  fillNoise(dab, 16, 16, ['#787878', '#888888', '#969696', '#6a6a6a'], 121);
-  dab.fillStyle = '#d8d8d8'; dab.fillRect(0, 0, 16, 2); dab.fillRect(0, 0, 2, 16);
-  dab.fillStyle = '#303030'; dab.fillRect(0, 14, 16, 2); dab.fillRect(14, 0, 2, 16);
+  fillNoise(dab, 16, 16, ['#7e7e7e', '#868686', '#8e8e8e', '#747474'], 121);
+  dab.fillStyle = '#c8c8c8'; dab.fillRect(0, 0, 16, 1); dab.fillRect(0, 0, 1, 16);
+  dab.fillStyle = '#404040'; dab.fillRect(0, 15, 16, 1); dab.fillRect(15, 0, 1, 16);
   const diamondArmorBump = track(toPixelTexture(dabC, false));
 
-  // Higher satin roughness so armor gleams crisply without flat white mirror squares!
   const [darC, dar] = makeCanvas(16, 16);
-  fillNoise(dar, 16, 16, ['#646464', '#727272', '#585858', '#7d7d7d'], 122);
-  dar.fillStyle = '#484848'; dar.fillRect(1, 1, 14, 2);
+  fillNoise(dar, 16, 16, ['#505050', '#5a5a5a', '#484848', '#626262'], 122);
+  dar.fillStyle = '#383838'; dar.fillRect(1, 1, 14, 2);
   const diamondArmorRough = track(toPixelTexture(darC, false));
 
-  // --- Diamond helmet front (clean wide visor cutout showing eyes & brows!) ---
+  // --- Diamond helmet front (wide open Mine-imator visor revealing 3D bangs & sapphire eyes!) ---
   const [dhC, dh] = makeCanvas(16, 16);
   dh.clearRect(0, 0, 16, 16);
   dh.drawImage(daC, 0, 0);
   dh.clearRect(2, 5, 12, 11);
-  // Crisp nose guard & dark teal inner bezel
-  dh.fillStyle = '#2bd4b7'; dh.fillRect(7, 5, 2, 3);
-  dh.fillStyle = '#9efff0'; dh.fillRect(7, 4, 2, 1);
-  dh.fillStyle = '#0f5259';
+  // Crisp slim nose-bridge + delicate gold jewel dot (no thick dark slab!)
+  dh.fillStyle = '#35dec5'; dh.fillRect(7, 5, 2, 2);
+  dh.fillStyle = '#b8fff3'; dh.fillRect(7, 5, 2, 1);
+  dh.fillStyle = '#1c8c91';
   dh.fillRect(2, 5, 5, 1); dh.fillRect(9, 5, 5, 1);
-  dh.fillRect(7, 8, 2, 1);
-  dh.fillRect(1, 5, 1, 9); dh.fillRect(14, 5, 1, 9);
-  // Subtle forehead jewel trim
-  dh.fillStyle = '#e0fffa'; dh.fillRect(7, 2, 2, 2);
-  dh.fillStyle = '#12595e'; dh.fillRect(6, 2, 1, 2); dh.fillRect(9, 2, 1, 2);
+  dh.fillRect(1, 5, 1, 7); dh.fillRect(14, 5, 1, 7);
+  dh.fillStyle = '#fde047'; dh.fillRect(7, 2, 2, 2);
   const diamondHelmetFront = track(toPixelTexture(dhC, true, THREE.ClampToEdgeWrapping));
 
-  // --- Diamond chestplate front ---
+  // --- Diamond chestplate front (sleek Jappa specular facets + subtle golden crest!) ---
   const [dcC, dc] = makeCanvas(16, 16);
   dc.drawImage(daC, 0, 0);
-  dc.fillStyle = '#0f5259'; dc.fillRect(4, 0, 8, 3);
   dc.clearRect(5, 0, 6, 2);
-  dc.fillStyle = '#c2fff5'; dc.fillRect(2, 3, 4, 3); dc.fillRect(10, 3, 4, 3);
-  dc.fillStyle = '#7cf7e4'; dc.fillRect(2, 6, 12, 2);
-  dc.fillStyle = '#12595e'; dc.fillRect(7, 4, 2, 7); dc.fillRect(3, 10, 10, 1);
-  dc.fillStyle = '#0d474d'; dc.fillRect(1, 13, 14, 2);
-  dc.fillStyle = '#e0fffa'; dc.fillRect(6, 13, 4, 2);
+  dc.fillStyle = '#1a7f85'; dc.fillRect(4, 0, 1, 2); dc.fillRect(11, 0, 1, 2); dc.fillRect(5, 2, 6, 1);
+  // Crisp upper chestplate pectoral highlight
+  dc.fillStyle = '#c4fff6'; dc.fillRect(2, 3, 4, 2); dc.fillRect(10, 3, 4, 2);
+  dc.fillStyle = '#8efae9'; dc.fillRect(2, 5, 12, 2);
+  dc.fillStyle = '#209499'; dc.fillRect(4, 8, 8, 1); dc.fillRect(6, 9, 4, 1);
+  // Subtle golden Silence/Coast armor-trim diamond emblem on sternum & buckle
+  dc.fillStyle = '#facc15';
+  dc.fillRect(7, 4, 2, 3); dc.fillRect(6, 5, 4, 1);
+  dc.fillRect(6, 13, 4, 2);
+  dc.fillStyle = '#fef08a';
+  dc.fillRect(7, 5, 2, 1); dc.fillRect(7, 13, 2, 1);
   const diamondChestFront = track(toPixelTexture(dcC, true, THREE.ClampToEdgeWrapping));
 
   // --- Creeper body & face ---
@@ -1110,36 +1121,62 @@ export function createPresetSkinTexture(preset: SkinPreset): THREE.CanvasTexture
   fillNoisyRect(16, 8, 8, 8, preset.skin, 5);
   fillNoisyRect(24, 8, 8, 8, preset.hair, 6);
 
-  // Subtle side shading on face cheeks (gives Mojang promo softness)
-  ctx.fillStyle = shade(preset.skin, -10);
-  ctx.fillRect(8, 11, 1, 5);
-  ctx.fillRect(15, 11, 1, 5);
+  // Subtle soft cheek shading & gentle chin warmth (modern SMP / JudeLow promo face!)
+  ctx.fillStyle = shade(preset.skin, -7);
+  ctx.fillRect(8, 12, 1, 4);
+  ctx.fillRect(15, 12, 1, 4);
+  ctx.fillRect(8, 15, 8, 1);
 
-  // Clean hair cap — keep y=10 forehead open over eyes so 3D eyebrows never look doubled!
-  fillNoisyRect(0, 8, 8, 3, preset.hair, 7);
-  fillNoisyRect(0, 11, 2, 3, preset.hair, 8);
-  fillNoisyRect(16, 8, 8, 3, preset.hair, 9);
-  fillNoisyRect(22, 11, 2, 3, preset.hair, 10);
-  fillNoisyRect(8, 8, 8, 2, preset.hair, 11);
+  // Clean layered hair base (sides, back, forehead)
+  fillNoisyRect(0, 8, 8, 4, preset.hair, 7);
+  fillNoisyRect(0, 12, 3, 2, preset.hair, 8);
+  fillNoisyRect(16, 8, 8, 4, preset.hair, 9);
+  fillNoisyRect(21, 12, 3, 2, preset.hair, 10);
+  fillNoisyRect(8, 8, 8, 3, preset.hair, 11);
   ctx.fillStyle = preset.hair;
-  ctx.fillRect(8, 10, 1, 1); // tiny sideburn only
-  ctx.fillRect(15, 10, 1, 1);
+  ctx.fillRect(8, 11, 1, 1);
+  ctx.fillRect(15, 11, 1, 1);
   ctx.fillStyle = preset.hairHighlight;
   ctx.fillRect(9, 8, 2, 1);
-  ctx.fillRect(13, 9, 1, 1);
+  ctx.fillRect(12, 9, 2, 1);
+  ctx.fillRect(10, 10, 2, 1);
 
-  // Crisp iconic Minecraft eyes (2x1 sclera + vibrant iris at front y=12)
+  // Expressive modern SMP 2x2 gradient eyes (y=12..13, NO harsh orange nose box!)
+  // Left eye (viewer left: x=9..10) & Right eye (viewer right: x=13..14)
   ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(9, 12, 1, 2);
+  ctx.fillRect(14, 12, 1, 2);
+  ctx.fillStyle = '#e2e8f0';
   ctx.fillRect(9, 12, 1, 1);
   ctx.fillRect(14, 12, 1, 1);
-  ctx.fillStyle = preset.eyes;
+  // Rich deep upper iris + luminous bright lower iris
+  ctx.fillStyle = shade(preset.eyes, -38);
   ctx.fillRect(10, 12, 1, 1);
   ctx.fillRect(13, 12, 1, 1);
-  // Warm subtle nose & determined mouth
-  ctx.fillStyle = preset.skinShadow;
-  ctx.fillRect(11, 13, 2, 1);
-  ctx.fillStyle = shade(preset.skinShadow, -20);
+  ctx.fillStyle = shade(preset.eyes, 34);
+  ctx.fillRect(10, 13, 1, 1);
+  ctx.fillRect(13, 13, 1, 1);
+  // Subtle delicate soft peach nose hint & clean subtle determined mouth
+  ctx.fillStyle = shade(preset.skin, -9);
   ctx.fillRect(11, 14, 2, 1);
+
+  // Authentic Minecraft 2nd-layer outer hair/hat overlay (UV 32..63, 0..15) for fluffy Mine-imator depth!
+  fillNoisyRect(40, 0, 8, 8, preset.hair, 21); // top
+  ctx.fillStyle = preset.hairHighlight;
+  ctx.fillRect(42, 2, 3, 2);
+  ctx.fillRect(45, 5, 2, 1);
+  fillNoisyRect(32, 8, 8, 4, preset.hair, 22); // right side
+  fillNoisyRect(48, 8, 8, 4, preset.hair, 23); // left side
+  fillNoisyRect(56, 8, 8, 7, preset.hair, 24); // back
+  // Front swept bangs leaving y=12..13 eyes 100% open & bright
+  ctx.fillStyle = preset.hair;
+  ctx.fillRect(40, 8, 8, 2);
+  ctx.fillRect(40, 10, 2, 2);
+  ctx.fillRect(43, 10, 2, 1);
+  ctx.fillRect(46, 10, 2, 2);
+  ctx.fillStyle = preset.hairHighlight;
+  ctx.fillRect(41, 9, 2, 1);
+  ctx.fillRect(44, 9, 2, 1);
 
   // Torso
   fillNoisyRect(16, 16, 24, 16, preset.shirt, 12);
@@ -1149,11 +1186,13 @@ export function createPresetSkinTexture(preset: SkinPreset): THREE.CanvasTexture
   ctx.fillStyle = preset.skin;
   ctx.fillRect(22, 20, 4, 2);
 
-  // Arms
+  // Arms (plus bottom-of-hand palm caps so fists never render dark navy!)
   fillNoisyRect(40, 16, 16, 16, preset.shirt, 13);
   fillNoisyRect(40, 28, 16, 4, preset.skin, 14);
+  fillNoisyRect(48, 16, 4, 4, preset.skin, 25); // right hand bottom cap
   fillNoisyRect(32, 48, 16, 16, preset.shirt, 15);
   fillNoisyRect(32, 60, 16, 4, preset.skin, 16);
+  fillNoisyRect(40, 48, 4, 4, preset.skin, 26); // left hand bottom cap
 
   // Legs
   fillNoisyRect(0, 16, 16, 12, preset.pants, 17);
@@ -1164,42 +1203,45 @@ export function createPresetSkinTexture(preset: SkinPreset): THREE.CanvasTexture
   return toPixelTexture(c, true, THREE.ClampToEdgeWrapping);
 }
 
-/** Iconic Minecraft-title-inspired chiseled metallic gold/stone front face texture */
+/** Iconic clean Mojang-style molten-gold/stone front face texture (smooth & crisp!) */
 export function createLogoFaceTexture(theme: ThemePreset): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(64, 64);
   const grad = ctx.createLinearGradient(0, 0, 0, 64);
-  grad.addColorStop(0, theme.logoTop);
-  grad.addColorStop(0.45, theme.logoMid);
+  grad.addColorStop(0, theme.id === 'gold-fire' ? '#fde68a' : theme.logoTop);
+  grad.addColorStop(0.32, theme.logoTop);
+  grad.addColorStop(0.68, theme.logoMid);
   grad.addColorStop(1, theme.logoBottom);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 64);
 
-  // Authentic Minecraft logo chiseled pixel-grain mosaic
+  // Ultra-subtle satin pixel-block sheen (NO noisy muddy speckles!)
   const rand = mulberry32(777);
-  for (let y = 0; y < 64; y += 4) {
-    for (let x = 0; x < 64; x += 4) {
+  for (let y = 0; y < 64; y += 8) {
+    for (let x = 0; x < 64; x += 8) {
       const v = rand();
       if (v > 0.72) {
-        ctx.fillStyle = 'rgba(255,255,255,0.16)';
-        ctx.fillRect(x, y, 4, 4);
-      } else if (v < 0.24) {
-        ctx.fillStyle = 'rgba(20,8,0,0.14)';
-        ctx.fillRect(x, y, 4, 4);
+        ctx.fillStyle = 'rgba(255,255,240,0.08)';
+        ctx.fillRect(x, y, 8, 8);
+      } else if (v < 0.25) {
+        ctx.fillStyle = 'rgba(40,14,0,0.06)';
+        ctx.fillRect(x, y, 8, 8);
       }
     }
   }
-  // Subtle blocky tile seam grid + classic Minecraft logo stone crack notches
-  ctx.fillStyle = 'rgba(30,12,0,0.22)';
-  ctx.fillRect(0, 0, 64, 2); ctx.fillRect(0, 62, 64, 2);
-  ctx.fillRect(12, 16, 8, 2); ctx.fillRect(18, 18, 2, 8);
-  ctx.fillRect(40, 34, 10, 2); ctx.fillRect(48, 36, 2, 10);
-  ctx.fillRect(22, 48, 8, 2); ctx.fillRect(22, 42, 2, 6);
-  ctx.fillStyle = 'rgba(255,252,225,0.24)';
-  ctx.fillRect(0, 6, 64, 5);
-  ctx.fillRect(12, 14, 8, 2);
-  ctx.fillRect(40, 32, 10, 2);
+  // Crisp sunlit top highlight band + iconic subtle Minecraft stone crack notches
+  ctx.fillStyle = 'rgba(255,253,235,0.42)';
+  ctx.fillRect(0, 0, 64, 5);
+  ctx.fillStyle = 'rgba(255,250,210,0.22)';
+  ctx.fillRect(0, 5, 64, 4);
+  ctx.fillStyle = 'rgba(45,16,0,0.22)';
+  ctx.fillRect(0, 60, 64, 4);
+  ctx.fillRect(14, 18, 8, 2); ctx.fillRect(20, 20, 2, 7);
+  ctx.fillRect(40, 36, 9, 2); ctx.fillRect(47, 38, 2, 8);
+  ctx.fillStyle = 'rgba(255,252,225,0.28)';
+  ctx.fillRect(14, 16, 8, 2);
+  ctx.fillRect(40, 34, 9, 2);
 
-  return toPixelTexture(c, true, THREE.RepeatWrapping);
+  return toPixelTexture(c, true, THREE.ClampToEdgeWrapping);
 }
 
 /** High-DPI crisp Mojang-style cape texture */

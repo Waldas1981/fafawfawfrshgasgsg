@@ -217,8 +217,8 @@ export function createCraftStage(textures: BlockTexturePack): CraftStage {
   return {
     group,
     update: (t) => {
-      furnaceLight.intensity = 4.8 + Math.sin(t * 21) * 0.65 + Math.cos(t * 33) * 0.4;
-      furnFrontM.emissiveIntensity = 1.7 + Math.sin(t * 19) * 0.25;
+      furnaceLight.intensity = 2.4 + Math.sin(t * 21) * 0.35 + Math.cos(t * 33) * 0.2;
+      furnFrontM.emissiveIntensity = 1.25 + Math.sin(t * 19) * 0.15;
 
       const lt = clamp(t - 9.5, 0, 1.0);
       const forged = t >= 10.0;
@@ -250,18 +250,18 @@ export function createCraftStage(textures: BlockTexturePack): CraftStage {
         const dt = t - 10.0;
         const pop = easeOutBack(clamp(dt / 0.24, 0, 1), 1.4);
         forgedSword.visible = true;
-        // Framed cleanly right & slightly high so Ayrux's face at (-0.15, 1.55, -1.08) stays 100% unobstructed beside it!
-        forgedSword.position.set(0.56, 1.18 + pop * 0.42 + Math.sin(dt * 8) * 0.04, 0.14);
-        forgedSword.rotation.set(0.08, dt * 1.4 + 0.25, -0.32);
-        forgedSword.scale.setScalar(0.2 + pop * 0.82);
+        // Framed cleanly right beside Ayrux's face with generous top margin so sword tip never clips!
+        forgedSword.position.set(0.56, 1.06 + pop * 0.28 + Math.sin(dt * 8) * 0.04, 0.14);
+        forgedSword.rotation.set(0.08, dt * 1.4 + 0.25, -0.44);
+        forgedSword.scale.setScalar(0.18 + pop * 0.68);
 
         const env = Math.exp(-dt * 5.2);
-        forgeLight.intensity = 4.6 * env + 1.2;
+        forgeLight.intensity = 1.9 * env + 0.5;
 
         const rp = clamp(dt / 0.36, 0, 1);
         burstSquare.scale.setScalar(0.45 + easeOutExpo(rp) * 1.85);
         burstSquare.rotation.z = rp * Math.PI * 0.3;
-        barMat.opacity = (1 - rp) * 0.38;
+        barMat.opacity = (1 - rp) * 0.16;
 
         runes.forEach((sp, i) => {
           const rs = runeSpecs[i];

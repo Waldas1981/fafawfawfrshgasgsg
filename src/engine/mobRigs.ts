@@ -82,16 +82,21 @@ export function createCreeperRig(textures: BlockTexturePack): CreeperRig {
       const y = 1 - swell * 0.14;
       root.scale.set(xz * 0.96, y * 0.96, xz * 0.96);
       if (hurt > 0.05) {
-        // Authentic Minecraft crimson hurt flash!
-        bodyMat.emissive.set('#ff1f1f');
-        faceMat.emissive.set('#ff1f1f');
-        bodyMat.emissiveIntensity = hurt * 1.65;
-        faceMat.emissiveIntensity = hurt * 1.35;
+        // Authentic Minecraft crimson hurt overlay tint (keeps green texture & dark face crisp, no yellow shift!)
+        const mixR = Math.min(1, hurt * 1.25);
+        bodyMat.color.set('#ffffff').lerp(new THREE.Color('#ff5252'), mixR);
+        faceMat.color.set('#ffffff').lerp(new THREE.Color('#ff5252'), mixR);
+        bodyMat.emissive.set('#b91c1c');
+        faceMat.emissive.set('#991b1b');
+        bodyMat.emissiveIntensity = hurt * 0.55;
+        faceMat.emissiveIntensity = hurt * 0.35;
       } else {
+        bodyMat.color.set('#ffffff');
+        faceMat.color.set('#ffffff');
         bodyMat.emissive.set('#ffffff');
         faceMat.emissive.set('#ffffff');
-        bodyMat.emissiveIntensity = flash * 1.9;
-        faceMat.emissiveIntensity = flash * 1.4;
+        bodyMat.emissiveIntensity = flash * 1.6;
+        faceMat.emissiveIntensity = flash * 1.1;
       }
       const stride = Math.sin(t * 10) * 0.28 * (1 - swell);
       legs[0].rotation.x = stride;
