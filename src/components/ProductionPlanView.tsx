@@ -346,7 +346,7 @@ export function ProductionPlanView({ channelName, onJumpToTime }: ProductionPlan
         <div className="plan-card">
           <p className="body-sm">
             <strong>Concept (1280×720):</strong> Low-angle close-up of {displayName}&apos;s face inside the open-visor
-            Diamond Helmet (<code>t = 3.30s</code>), blazing golden sunrise rim light on one side, icy diamond cyan glow
+            Moonlit snowy taiga hero frame (<code>t = 3.45s</code>), blazing square full moon &amp; cobalt-blue god-rays, warm amber lantern ridge (<code>t = 8.05s</code>), or the clean <code>AYRUX</code> 3D frosted title card (<code>t = 13.05s</code>).
             on the other, paired with giant bold high-contrast text (1–3 words max: <strong>{displayName.toUpperCase()}</strong>{' '}
             + tiny pill <strong>NEW ERA</strong>) tucked in the lower-left vignette so the eyes stay 100% unobstructed.
             Open the <strong>Thumbnail</strong> tab to generate and download it directly from the live 3D scene.

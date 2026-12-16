@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createLogoFaceTexture } from './textures';
+import { createMidnightLogoFaceTexture } from './midnightTextures';
 import type { ThemePreset } from './types';
 
 export const GLYPHS: Record<string, string[]> = {
@@ -131,31 +131,31 @@ export function buildVoxelWord(
   const rows = 7;
 
   const root = new THREE.Group();
-  const faceTex = createLogoFaceTexture(theme);
+  const faceTex = createMidnightLogoFaceTexture(theme);
 
-  // Heavy dark obsidian extrusion & iconic Minecraft-logo black border outline
+  // Sleek dark obsidian-slate extrusion & crisp Minecraft-logo silhouette outline
   const sideMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#14101c'),
-    metalness: 0.42,
-    roughness: 0.46,
-    emissive: new THREE.Color('#0b0712'),
+    color: new THREE.Color(theme.logoSide),
+    metalness: 0.35,
+    roughness: 0.62,
+    emissive: new THREE.Color('#060810'),
     emissiveIntensity: 0.08,
   });
 
   const bevelMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#f59e0b'),
-    metalness: 0.52,
-    roughness: 0.28,
-    emissive: new THREE.Color('#b45309'),
-    emissiveIntensity: 0.14,
+    color: new THREE.Color(theme.logoBevel),
+    metalness: 0.42,
+    roughness: 0.38,
+    emissive: new THREE.Color(theme.logoEmissive),
+    emissiveIntensity: 0.22,
   });
 
   const frontMat = new THREE.MeshStandardMaterial({
     map: faceTex,
-    metalness: 0.36,
-    roughness: 0.32,
-    emissive: new THREE.Color('#92400e'),
-    emissiveIntensity: 0.08,
+    metalness: 0.24,
+    roughness: 0.42,
+    emissive: new THREE.Color(theme.logoMid),
+    emissiveIntensity: 0.16,
   });
 
   const sheenUniforms = {
@@ -214,18 +214,18 @@ export function buildVoxelWord(
         const x = (gx - spec.cols / 2 + 0.5) * unit;
         const y = (rows - 1 - gy - rows / 2 + 0.5) * unit;
 
-        // Bold dark Minecraft-logo extruded obsidian frame (slightly oversized for crisp dark silhouette rim!)
-        const bGeo = new THREE.BoxGeometry(unit * 1.18, unit * 1.18, unit * 3.6);
-        bGeo.translate(x, y, -unit * 1.72);
+        // Bold dark Minecraft-logo extruded obsidian frame (slightly oversized for crisp outer silhouette rim!)
+        const bGeo = new THREE.BoxGeometry(unit * 1.22, unit * 1.22, unit * 3.8);
+        bGeo.translate(x, y, -unit * 1.82);
         backGeos.push(bGeo);
 
-        // Bright golden beveled inner collar
-        const vGeo = new THREE.BoxGeometry(unit * 1.0, unit * 1.0, unit * 0.44);
-        vGeo.translate(x, y, unit * 0.16);
+        // Subtle crisp outer rim bevel peeking cleanly behind the solid stone letter face (no internal grid!)
+        const vGeo = new THREE.BoxGeometry(unit * 1.09, unit * 1.09, unit * 0.28);
+        vGeo.translate(x, y, unit * 0.02);
         bevelGeos.push(vGeo);
 
-        // Hero textured chiseled-gold front face slab
-        const fGeo = new THREE.BoxGeometry(unit * 0.86, unit * 0.86, unit * 0.18);
+        // Seamless edge-to-edge solid chiseled front face slab (zero ugly internal pink grid seams!)
+        const fGeo = new THREE.BoxGeometry(unit * 1.005, unit * 1.005, unit * 0.24);
         remapBoxUVs(fGeo, gx, gy, spec.cols, rows);
         fGeo.translate(x, y, unit * 0.41);
         frontGeos.push(fGeo);

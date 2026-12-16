@@ -995,7 +995,7 @@ export function App() {
                     onChange={(e) => setConfig((c) => ({ ...c, diamondArmor: e.target.checked }))}
                     disabled={isExporting}
                   />
-                  <span>Gleaming Diamond Armor</span>
+                  <span>Dark Hooded Cloak Accent</span>
                 </label>
                 <label className="toggle-row">
                   <input
@@ -1004,7 +1004,7 @@ export function App() {
                     onChange={(e) => setConfig((c) => ({ ...c, showSwordBehindLogo: e.target.checked }))}
                     disabled={isExporting}
                   />
-                  <span>Crossed diamond swords behind logo</span>
+                  <span>Iron sword accent behind title</span>
                 </label>
                 <label className="toggle-row">
                   <input

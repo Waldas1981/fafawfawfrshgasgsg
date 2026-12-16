@@ -1,165 +1,156 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   clamp,
   DURATION_SEC,
-  easeInCubic,
   easeInOutCubic,
-  easeInQuad,
-  easeOutBack,
   easeOutCubic,
-  easeOutExpo,
-  easeOutQuad,
-  getShotAtTime,
+  easeOutQuart,
   impactShake,
+  invLerp,
   lerp,
   smoothstep,
 } from '../data/timeline';
-import { MinecraftHeroRig } from './characterRig';
+import { MidnightHeroRig } from './midnightRig';
+import { createMidnightTextures, type MidnightTexturePack } from './midnightTextures';
 import { createPostPipeline, type PostPipeline } from './postProcess';
-import { createSkyDome, type SkyDome } from './skyAndRays';
-import { createCaveStage, type CaveStage } from './stages/caveStage';
-import { createCraftStage, type CraftStage } from './stages/craftStage';
-import { createFightStage, type FightStage } from './stages/fightStage';
-import { createIslandsStage, type IslandsStage } from './stages/islandsStage';
-import { createLogoStage, type LogoStage } from './stages/logoStage';
-import { createValleyStage, HERO_CLIFF_POS, type ValleyStage } from './stages/valleyStage';
-import { createBlockTexturePack, type BlockTexturePack } from './textures';
-import { DEFAULT_CONFIG, type AspectRatio, type TrailerConfig } from './types';
+import { createDarkRoomStage, type DarkRoomStage } from './stages/darkRoomStage';
+import { createSnowTaigaStage, type SnowTaigaStage } from './stages/snowTaigaStage';
+import {
+  SKIN_PRESETS,
+  THEME_PRESETS,
+  type AspectRatio,
+  type SkinPresetId,
+  type ThemeId,
+  type TrailerConfig,
+} from './types';
+
+const _proj = new THREE.Vector3();
+const _toMoon = new THREE.Vector3();
+const _camFwd = new THREE.Vector3();
+
+/** Deterministic ceiling-lamp electrical flicker profile (0 = dark, 1 = full steady warm glow) */
+function lampFlickerOn(t: number): number {
+  if (t < 0.36) return 0.0;
+  if (t < 0.44) return 0.88; // sharp initial spark click
+  if (t < 0.54) return 0.08; // brief dark dip
+  if (t < 0.62) return 0.68; // second sputter
+  if (t < 0.68) return 0.22; // quick blink
+  if (t < 0.86) return lerp(0.55, 1.0, (t - 0.68) / 0.18);
+  // Barely perceptible organic filament hum
+  return 0.99 + Math.sin(t * 42.0) * 0.012;
+}
+
+/** Deterministic violent flicker during Shot 6 (9.90..10.60s) */
+function lampFlickerViolent(p: number): number {
+  if (p < 0.14) return 0.95;
+  if (p < 0.24) return 0.12;
+  if (p < 0.38) return 1.15;
+  if (p < 0.48) return 0.06;
+  if (p < 0.64) return 1.05;
+  if (p < 0.74) return 0.16;
+  if (p < 0.88) return 1.18;
+  return 0.08;
+}
 
 export class TrailerEngine {
   public readonly canvas: HTMLCanvasElement;
   public readonly renderer: THREE.WebGLRenderer;
   public readonly scene: THREE.Scene;
   public readonly camera: THREE.PerspectiveCamera;
+  public readonly post: PostPipeline;
+  public readonly textures: MidnightTexturePack;
+  public readonly room: DarkRoomStage;
+  public readonly taiga: SnowTaigaStage;
+  public readonly hero: MidnightHeroRig;
+  public readonly keyLight: THREE.DirectionalLight;
 
-  private readonly post: PostPipeline;
-  private readonly textures: BlockTexturePack;
-  private readonly sky: SkyDome;
-  private readonly hero: MinecraftHeroRig;
-  private readonly envTarget: THREE.WebGLRenderTarget;
-
-  private readonly hemiLight: THREE.HemisphereLight;
-  private readonly keyLight: THREE.DirectionalLight;
-  private readonly rimLight: THREE.DirectionalLight;
-  private readonly fog: THREE.FogExp2;
-
-  private readonly valley: ValleyStage;
-  private readonly islands: IslandsStage;
-  private readonly cave: CaveStage;
-  private readonly craft: CraftStage;
-  private readonly fight: FightStage;
-  private readonly logo: LogoStage;
+  private readonly ambientHemi: THREE.HemisphereLight;
+  private readonly taigaFog = new THREE.FogExp2('#152945', 0.036);
+  private readonly roomFog = new THREE.FogExp2('#070504', 0.072);
 
   private config: TrailerConfig;
   private width: number;
   private height: number;
-  private lastWordKey = '';
-  private lastTagKey = '';
-  private lastCapeColor = '';
-  private lastArmorKey = '';
-  private lastRenderTime = 13.05;
-  private lastRenderAspect: AspectRatio = '16:9';
-  private disposed = false;
+  private lastTitleSig = '';
+  private lastSkinId: SkinPresetId;
+  private lastCustomSkinUrl: string | null = null;
+  private lastCapeSig = '';
+  private lastThemeId: ThemeId;
 
-  constructor(canvas: HTMLCanvasElement, width: number, height: number, initialConfig: TrailerConfig = DEFAULT_CONFIG) {
+  constructor(canvas: HTMLCanvasElement, width: number, height: number, initialConfig: TrailerConfig) {
     this.canvas = canvas;
-    this.width = Math.max(2, Math.round(width));
-    this.height = Math.max(2, Math.round(height));
+    this.width = Math.max(1, width);
+    this.height = Math.max(1, height);
     this.config = { ...initialConfig };
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: false,
+      alpha: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: true,
     });
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(this.width, this.height, false);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Filmic AgX gives velvety shadow roll-off & smooth creamy moon/lamp highlights (matches image-1 & image-2!)
+    this.renderer.toneMapping = THREE.AgXToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.fog = new THREE.FogExp2('#e8b27c', 0.014);
-    this.scene.fog = this.fog;
+    this.scene.background = new THREE.Color('#04060b');
 
-    // Procedural PBR reflection environment (makes diamond armor & golden 3D text gleam!)
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const roomEnv = new RoomEnvironment();
-    this.envTarget = pmrem.fromScene(roomEnv, 0.04);
-    this.scene.environment = this.envTarget.texture;
-    this.scene.environmentIntensity = 0.65;
-    roomEnv.dispose();
-    pmrem.dispose();
+    this.camera = new THREE.PerspectiveCamera(38, this.width / this.height, 0.1, 260);
+    this.scene.add(this.camera);
 
-    this.camera = new THREE.PerspectiveCamera(48, this.width / this.height, 0.1, 320);
+    this.ambientHemi = new THREE.HemisphereLight('#241c14', '#080604', 0.22);
+    this.scene.add(this.ambientHemi);
 
-    this.textures = createBlockTexturePack();
-    this.sky = createSkyDome();
-    this.scene.add(this.sky.mesh);
+    this.textures = createMidnightTextures();
+    const theme = THEME_PRESETS[this.config.themeId] ?? THEME_PRESETS['crimson-forge'];
 
-    // Core 3-point global lights (tuned dynamically per shot)
-    this.hemiLight = new THREE.HemisphereLight('#9bc0ff', '#5e4332', 0.9);
-    this.scene.add(this.hemiLight);
-
-    this.keyLight = new THREE.DirectionalLight('#ffd199', 2.8);
-    this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(2048, 2048);
-    this.keyLight.shadow.camera.near = 1;
-    this.keyLight.shadow.camera.far = 140;
-    this.keyLight.shadow.bias = -0.0005;
-    this.keyLight.shadow.normalBias = 0.03;
-    this.scene.add(this.keyLight);
-    this.scene.add(this.keyLight.target);
-
-    this.rimLight = new THREE.DirectionalLight('#ffb85c', 1.9);
-    this.scene.add(this.rimLight);
-    this.scene.add(this.rimLight.target);
-
-    // Build hero rig & all 6 cinematic stages
-    this.hero = new MinecraftHeroRig(this.textures);
-    this.scene.add(this.hero.root);
-
-    this.valley = createValleyStage(this.textures);
-    this.islands = createIslandsStage(this.textures);
-    this.cave = createCaveStage(this.textures);
-    this.craft = createCraftStage(this.textures);
-    this.fight = createFightStage(this.textures);
-    this.logo = createLogoStage(
+    this.room = createDarkRoomStage(this.textures);
+    this.taiga = createSnowTaigaStage(
       this.textures,
       this.config.channelName,
       this.config.uppercase,
       this.config.tagline,
-      this.config.themeId,
+      theme,
     );
+    this.scene.add(this.room.group, this.taiga.group);
 
-    this.scene.add(
-      this.valley.group,
-      this.islands.group,
-      this.cave.group,
-      this.craft.group,
-      this.fight.group,
-      this.logo.group,
+    this.keyLight = this.taiga.moonLight;
+
+    this.hero = new MidnightHeroRig(
+      this.textures,
+      this.config.skinPresetId,
+      this.config.capeColor,
+      theme.accentHex,
     );
+    this.hero.setEyeColor(theme.accentHex || SKIN_PRESETS[this.config.skinPresetId]?.eyes || '#ff2e7a');
+    this.scene.add(this.hero.root);
 
-    this.lastWordKey = `${this.config.channelName}|${this.config.uppercase}|${this.config.themeId}`;
-    this.lastTagKey = `${this.config.tagline}|${this.config.themeId}`;
-    this.lastCapeColor = this.config.capeColor;
-    this.lastArmorKey = `${this.config.diamondArmor}|${this.config.enchantedGlint}`;
-    this.hero.setCapeColor(this.config.capeColor);
-    this.hero.setArmorVisible(this.config.diamondArmor, this.config.enchantedGlint);
-    this.hero.setSkin(this.config.skinPresetId, this.config.customSkinDataUrl);
-    this.logo.setShowSword(this.config.showSwordBehindLogo);
+    this.lastSkinId = this.config.skinPresetId;
+    this.lastThemeId = this.config.themeId;
+    this.lastCapeSig = `${this.config.capeColor}|${theme.accentHex}`;
+    this.lastTitleSig = `${this.config.channelName}|${this.config.uppercase}|${this.config.tagline}|${this.config.themeId}`;
 
     this.post = createPostPipeline(this.renderer, this.scene, this.camera, this.width, this.height);
+
+    if (this.config.customSkinDataUrl) {
+      this.loadCustomSkin(this.config.customSkinDataUrl);
+    }
+  }
+
+  public getSize(): { width: number; height: number } {
+    return { width: this.width, height: this.height };
   }
 
   public setSize(width: number, height: number): void {
-    const w = Math.max(2, Math.round(width));
-    const h = Math.max(2, Math.round(height));
+    const w = Math.max(1, Math.round(width));
+    const h = Math.max(1, Math.round(height));
     if (w === this.width && h === this.height) return;
     this.width = w;
     this.height = h;
@@ -169,832 +160,742 @@ export class TrailerEngine {
     this.post.setSize(w, h);
   }
 
-  public getSize(): { width: number; height: number } {
-    return { width: this.width, height: this.height };
+  private loadCustomSkin(url: string | null): void {
+    this.lastCustomSkinUrl = url;
+    if (!url) {
+      this.hero.setCustomSkin(null, this.config.skinPresetId);
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (this.lastCustomSkinUrl === url) {
+        this.hero.setCustomSkin(img, this.config.skinPresetId);
+      }
+    };
+    img.src = url;
   }
 
   public updateConfig(next: TrailerConfig): void {
     this.config = { ...next };
+    const theme = THEME_PRESETS[this.config.themeId] ?? THEME_PRESETS['crimson-forge'];
 
-    const wordKey = `${next.channelName}|${next.uppercase}|${next.themeId}`;
-    if (wordKey !== this.lastWordKey) {
-      this.lastWordKey = wordKey;
-      this.logo.rebuildWord(next.channelName, next.uppercase, next.themeId);
+    if (this.config.skinPresetId !== this.lastSkinId) {
+      this.lastSkinId = this.config.skinPresetId;
+      if (!this.config.customSkinDataUrl) {
+        this.hero.setSkinPreset(this.config.skinPresetId);
+      }
+    }
+    if (this.config.customSkinDataUrl !== this.lastCustomSkinUrl) {
+      this.loadCustomSkin(this.config.customSkinDataUrl);
+    }
+    if (this.config.themeId !== this.lastThemeId) {
+      this.lastThemeId = this.config.themeId;
+    }
+    this.hero.setEyeColor(theme.accentHex);
+
+    const capeSig = `${this.config.capeColor}|${theme.accentHex}`;
+    if (capeSig !== this.lastCapeSig) {
+      this.lastCapeSig = capeSig;
+      this.hero.setCapeStyle(this.config.capeColor, theme.accentHex);
     }
 
-    const tagKey = `${next.tagline}|${next.themeId}`;
-    if (tagKey !== this.lastTagKey) {
-      this.lastTagKey = tagKey;
-      this.logo.setTagline(next.tagline, next.themeId);
+    const titleSig = `${this.config.channelName}|${this.config.uppercase}|${this.config.tagline}|${this.config.themeId}`;
+    if (titleSig !== this.lastTitleSig) {
+      this.lastTitleSig = titleSig;
+      this.taiga.rebuildTitle(this.config.channelName, this.config.uppercase, this.config.tagline, theme);
     }
-
-    if (next.capeColor !== this.lastCapeColor) {
-      this.lastCapeColor = next.capeColor;
-      this.hero.setCapeColor(next.capeColor);
-    }
-
-    const armorKey = `${next.diamondArmor}|${next.enchantedGlint}`;
-    if (armorKey !== this.lastArmorKey) {
-      this.lastArmorKey = armorKey;
-      this.hero.setArmorVisible(next.diamondArmor, next.enchantedGlint);
-    }
-
-    this.hero.setSkin(next.skinPresetId, next.customSkinDataUrl, () => {
-      if (!this.disposed) this.renderAtTime(this.lastRenderTime, this.lastRenderAspect);
-    });
-    this.logo.setShowSword(next.showSwordBehindLogo);
   }
 
-  private setShadowBounds(cx: number, cy: number, cz: number, halfExtent: number): void {
-    this.keyLight.target.position.set(cx, cy, cz);
-    const sc = this.keyLight.shadow.camera;
-    sc.left = -halfExtent;
-    sc.right = halfExtent;
-    sc.top = halfExtent;
-    sc.bottom = -halfExtent;
-    sc.updateProjectionMatrix();
+  /** Project 3D world-space moon into screen UV [0..1] for real occlusion-based volumetric god-rays */
+  private updateMoonGodRays(baseStrength: number, colorHex = '#6ca4eb'): void {
+    this.camera.updateMatrixWorld();
+    _toMoon.copy(this.taiga.moonPos).sub(this.camera.position).normalize();
+    this.camera.getWorldDirection(_camFwd);
+    const facing = _toMoon.dot(_camFwd);
+    if (facing <= 0.08 || baseStrength <= 0.001) {
+      this.post.setGodRays(0);
+      return;
+    }
+    _proj.copy(this.taiga.moonPos).project(this.camera);
+    const u = _proj.x * 0.5 + 0.5;
+    const v = _proj.y * 0.5 + 0.5;
+    // Gently attenuate if moon drifts far off-screen
+    const edge = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5));
+    const vis = smoothstep(1.35, 0.45, edge) * smoothstep(0.08, 0.45, facing);
+    this.post.setGodRays(baseStrength * vis, u, v, colorHex, this.camera.near, this.camera.far);
   }
 
-  /**
-   * Pure deterministic render at exact timestamp `t` (0..15.0s).
-   * Safe to call in any order (scrubbing, jumping, or offline frame-by-frame export).
-   */
-  public renderAtTime(rawT: number, aspectOverride?: AspectRatio): void {
-    if (this.disposed) return;
-    const t = clamp(rawT, 0, DURATION_SEC);
-    const aspect: AspectRatio = aspectOverride ?? (this.width < this.height ? '9:16' : '16:9');
-    this.lastRenderTime = t;
-    this.lastRenderAspect = aspect;
-    const isVert = aspect === '9:16';
-    const shot = getShotAtTime(t);
+  public renderAtTime(rawTime: number, aspectRatio: AspectRatio = this.config.aspectRatio): void {
+    const t = clamp(rawTime, 0, DURATION_SEC);
+    const isPortrait = aspectRatio === '9:16';
+    const fovPad = isPortrait ? 14 : 0;
 
-    // Toggle only the active stage
-    this.valley.group.visible = shot.stage === 'valley';
-    this.islands.group.visible = shot.stage === 'islands';
-    this.cave.group.visible = shot.stage === 'cave';
-    this.craft.group.visible = shot.stage === 'craft';
-    this.fight.group.visible = shot.stage === 'fight';
-    this.logo.group.visible = shot.stage === 'logo';
-    this.hero.root.visible = shot.stage !== 'logo';
-
-    // Default Mine-imator 2.0 clean post-processing (zero dirty film grain, vibrant crisp colors!)
+    // Reset post-processing defaults each frame
     const gu = this.post.grade.uniforms;
     gu.uTime.value = t;
     gu.uChromatic.value = 0;
     gu.uFlash.value = 0;
-    gu.uFlashColor.value.set('#fff5d6');
-    gu.uVignette.value = 0.16;
-    gu.uGrain.value = 0.0;
-    gu.uContrast.value = 1.06;
-    gu.uSaturation.value = 1.22;
-    gu.uStreak.value = 0.0;
-    gu.uLetterbox.value = this.config.letterbox && !isVert ? 0.11 : 0.0;
-    this.post.setDof(10, 20, 0);
-    this.post.bloom.threshold = 0.9;
-    this.post.bloom.strength = 0.14;
-    this.post.bloom.radius = 0.28;
-    this.renderer.toneMappingExposure = 0.96;
-    this.scene.environmentIntensity = 0.45;
-    this.hero.setArmorEmissivePulse(this.config.enchantedGlint ? 0.12 : 0.05);
+    gu.uLetterbox.value = this.config.letterbox && !isPortrait ? 0.115 : 0.0;
+    gu.uGrain.value = 0.009;
+    gu.uLift.value = 0.004;
+    this.post.setDof(5, 4, 0);
+    this.post.setGodRays(0);
+    this.post.bloom.threshold = 0.85;
+    this.post.bloom.strength = 0.28;
+    this.post.bloom.radius = 0.55;
 
-    // Gentle cape wind helper (100% deterministic)
-    const capeWind = (amp: number, freq: number): [number, number, number] => [
-      0.28 + Math.sin(t * freq) * amp,
-      0.18 + Math.sin(t * freq - 0.9) * amp * 1.15,
-      0.22 + Math.sin(t * freq - 1.8) * amp * 1.3,
-    ];
+    // Smooth global fade-in (first 2 frames) & gentle fade-out at end (14.00..15.00s)
+    const fadeOut = 1 - smoothstep(14.0, 14.96, t);
+    gu.uFade.value = fadeOut;
 
-    let camX = 0;
-    let camY = 2;
-    let camZ = 10;
-    let lookX = 0;
-    let lookY = 1;
-    let lookZ = 0;
-    let roll = 0;
-    let fov = 48;
+    const camPos = new THREE.Vector3();
+    const camLook = new THREE.Vector3();
+    let camFov = 38;
+    let camRoll = 0;
 
-    // ------------------------------------------------------------------
-    // SHOT 1: Sunrise Valley Drone Sweep (0.00s–2.50s | F0–F75)
-    // ------------------------------------------------------------------
-    if (shot.id === 1) {
-      const p = clamp(t / 2.5, 0, 1);
+    // =========================================================================
+    // SHOT 1 (0.00–2.40s): The Dark Room — Single Ceiling Lamp Flickers On (image-1!)
+    // =========================================================================
+    if (t < 2.4) {
+      const p = invLerp(0, 2.4, t);
+      const lamp = lampFlickerOn(t);
+
+      this.room.group.visible = true;
+      this.taiga.group.visible = false;
+      this.hero.root.visible = true;
+      this.scene.background = new THREE.Color('#060403');
+      this.scene.fog = this.roomFog;
+      this.roomFog.density = 0.068;
+      this.ambientHemi.color.set('#2b1e12');
+      this.ambientHemi.groundColor.set('#0a0704');
+      this.ambientHemi.intensity = 0.12 + lamp * 0.26;
+      this.renderer.toneMappingExposure = 1.1;
+
+      this.room.update({
+        t,
+        lampPower: lamp,
+        showTableSword: true,
+        showTableObserver: false,
+        observerLit: false,
+        showRedstoneTorch: false,
+      });
+
+      // Exact image-1 seated hunched pose behind the spruce trapdoor table (raised cleanly so chest/arms sit ABOVE wood!)
+      const breath = Math.sin(t * 1.9) * 0.02;
+      const eyeIntro = smoothstep(0.55, 1.05, t);
+      this.hero.applyPose({
+        x: 0.28,
+        y: 0.06,
+        z: -0.34,
+        rotY: -0.26,
+        bodyX: 0.28 + breath,
+        bodyY: 0.08,
+        headX: 0.36 - breath * 0.5,
+        headY: 0.14,
+        headZ: 0.04,
+        // Left bent arm draped visibly forward onto the right edge of the table (exact image-1 bend!)
+        leftArmX: -0.78,
+        leftArmY: -0.26,
+        leftArmZ: 0.36,
+        leftElbow: -1.18,
+        // Right bent arm resting near the upright iron sword on the left edge of the table
+        rightArmX: -0.78,
+        rightArmY: 0.28,
+        rightArmZ: -0.26,
+        rightElbow: -1.05,
+        // Seated bent legs tucked neatly behind the spruce post
+        leftLegX: -1.42,
+        rightLegX: -1.48,
+        leftKnee: 1.48,
+        rightKnee: 1.48,
+        eyeGlow: 0.18 + eyeIntro * 1.15,
+        brow: 0.14,
+        carryObserver: false,
+        showSword: false,
+        showCape: false,
+      });
+
+      // Exact image-1 framing: full recessed square lamp centered at top, Ayrux seated slightly right of center, warm wood floor strip at bottom!
       const ep = easeInOutCubic(p);
+      camPos.set(lerp(-0.62, -0.5, ep), lerp(1.32, 1.28, ep), lerp(4.28, 3.88, ep));
+      camLook.set(lerp(-0.18, -0.1, ep), lerp(1.68, 1.62, ep), 0.0);
+      camFov = 51 + fovPad;
 
-      this.valley.update(t);
-      // Rich vivid Mine-imator 2.0 golden-hour sunrise sky (clear azure -> sky blue -> warm peach-gold, ZERO white blowout!)
-      this.sky.setPalette('#0e4ec2', '#459af0', '#f5b062', '#4f7a68', '#ffe49e', [-0.125, 0.25, -0.96], 0.42);
-      this.fog.color.set('#a8cceb');
-      this.fog.density = 0.0034;
-      this.hemiLight.color.set('#a8d4ff');
-      this.hemiLight.groundColor.set('#5c7842');
-      this.hemiLight.intensity = 0.92;
-      this.keyLight.color.set('#ffdca3');
-      this.keyLight.intensity = 1.95;
-      this.renderer.toneMappingExposure = 0.92;
-      this.keyLight.position.set(14, 26, 18);
-      this.setShadowBounds(0, 8, 2, 34);
-      this.rimLight.color.set('#ffbe5c');
-      this.rimLight.intensity = 2.25;
-      this.rimLight.position.set(-6, 18, -42);
-      this.rimLight.target.position.copy(HERO_CLIFF_POS);
-
-      // Sweeping low-to-high FPV drone arc along the river toward the cliff silhouette
-      camX = lerp(9.5, 1.8, ep) + Math.sin(p * Math.PI) * 2.8;
-      camY = lerp(8.4, 11.4, easeOutCubic(p)) + Math.sin(p * Math.PI * 1.1) * 1.1;
-      camZ = lerp(31.0, 11.2, ep);
-      lookX = lerp(-0.5, 0.0, ep);
-      lookY = lerp(10.8, 10.65, ep);
-      lookZ = lerp(-8.0, 1.8, ep);
-      roll = Math.sin(p * Math.PI) * -0.055; // subtle 3° drone bank
-      fov = isVert ? 66 : 54;
-
-      // Hero standing tall & noble on the cliff overlooking the sunrise
-      const breath = Math.sin(t * 2.4) * 0.015;
-      this.hero.applyPose({
-        pos: [HERO_CLIFF_POS.x, HERO_CLIFF_POS.y, HERO_CLIFF_POS.z],
-        rotY: Math.PI * 0.12,
-        pelvisY: breath,
-        torsoRot: [-0.03, -0.1, 0],
-        headRot: [-0.08, -0.08, 0],
-        leftArmRot: [0.05, 0, 0.12],
-        rightArmRot: [0.08, 0, -0.14],
-        leftLegRot: [-0.08, 0.08, -0.05],
-        rightLegRot: [0.1, -0.08, 0.05],
-        leftElbow: 0.34,
-        rightElbow: 0.42,
-        leftKnee: 0.14,
-        rightKnee: 0.12,
-        capeRot: capeWind(0.22, 4.6),
-        capeSwayY: Math.sin(t * 2.8) * 0.12,
-        tool: 'sword',
-        toolRot: [0.42, 0, 0],
-      });
-      this.post.bloom.strength = 0.14;
-      gu.uStreak.value = 0.06;
-      gu.uShadowTint.value.set('#2a4d75');
-      gu.uHighlightTint.value.set('#fff4dc');
-      gu.uTintAmount.value = 0.08;
-      gu.uContrast.value = 1.06;
-      gu.uSaturation.value = 1.24;
-    }
-
-    // ------------------------------------------------------------------
-    // SHOT 2: Sunlight Hits Diamond Armor (2.50s–4.50s | F75–F135)
-    // ------------------------------------------------------------------
-    else if (shot.id === 2) {
-      const lt = t - 2.5;
-      const p = clamp(lt / 2.0, 0, 1);
-
-      this.valley.update(t);
-      this.sky.setPalette('#0e4ec2', '#459af0', '#f5b062', '#4f7a68', '#ffe49e', [-0.14, 0.26, -0.95], 0.42);
-      this.fog.color.set('#b2d4f0');
-      this.fog.density = 0.0042;
-      this.hemiLight.color.set('#b2d8ff');
-      this.hemiLight.groundColor.set('#5e6d44');
-      this.hemiLight.intensity = 0.72;
-      // Crisp bright Mine-imator front-side key so face, 3D hair bangs & golden-trimmed diamond armor shine!
-      this.keyLight.color.set('#ffe0b0');
-      this.keyLight.intensity = 1.15;
-      this.keyLight.position.set(4.5, 13.5, 7.5);
-      this.setShadowBounds(0, 10.2, 2, 6);
-      // Radiant golden sunrise rim light wrapping Ayrux's shoulder & helmet
-      this.rimLight.color.set('#ffb84d');
-      this.rimLight.intensity = 1.95;
-      this.rimLight.position.set(-4.5, 13.5, -6.5);
-      this.rimLight.target.position.set(0, 10.5, 2);
-      this.scene.environmentIntensity = 0.42;
-      this.renderer.toneMappingExposure = 0.9;
-
-      // Low-angle cinematic 38° orbit + gentle push-in
-      const ang = lerp(0.58, -0.18, easeInOutCubic(p));
-      const dist = lerp(isVert ? 3.55 : 2.95, isVert ? 2.75 : 2.25, easeOutCubic(p));
-      camX = HERO_CLIFF_POS.x + Math.sin(ang) * dist;
-      camY = HERO_CLIFF_POS.y + lerp(0.95, 1.34, easeInOutCubic(p));
-      camZ = HERO_CLIFF_POS.z + Math.cos(ang) * dist;
-      lookX = HERO_CLIFF_POS.x;
-      lookY = HERO_CLIFF_POS.y + lerp(1.18, 1.42, easeInOutCubic(p));
-      lookZ = HERO_CLIFF_POS.z;
-      fov = isVert ? 48 : 38;
-
-      // Diamond armor glint flare peaks sharply at F96 (t = 3.20s -> lt = 0.70s)
-      const glint = Math.exp(-Math.pow((lt - 0.7) / 0.14, 2)) * 1.15;
-      this.hero.setArmorEmissivePulse(0.1 + glint * 0.24);
-
-      // Blink at F88 (lt = 0.43s)
-      const blink = Math.exp(-Math.pow((lt - 0.43) / 0.045, 2));
-      // Anticipation shoulder dip at F105 (lt = 1.00s) -> crisp 8-frame head turn at F112 (lt = 1.23s)
-      const headTurn = easeOutCubic(clamp((lt - 0.98) / 0.27, 0, 1));
-      const antic = Math.sin(clamp((lt - 0.9) / 0.24, 0, 1) * Math.PI);
-      const browDetermined = smoothstep(1.02, 1.28, lt);
-
-      this.hero.applyPose({
-        pos: [HERO_CLIFF_POS.x, HERO_CLIFF_POS.y, HERO_CLIFF_POS.z],
-        rotY: lerp(0.26, -0.04, headTurn),
-        pelvisY: Math.sin(t * 2.5) * 0.014 - antic * 0.03,
-        torsoRot: [-0.04 + antic * 0.05, lerp(-0.18, 0.06, headTurn), 0],
-        headRot: [lerp(-0.1, -0.02, headTurn), lerp(-0.46, 0.02, headTurn), lerp(0.06, 0, headTurn)],
-        leftArmRot: [0.06, 0, 0.14],
-        rightArmRot: [lerp(0.14, -0.52, headTurn), lerp(-0.1, -0.42, headTurn), -0.24],
-        leftLegRot: [-0.08, 0.08, -0.05],
-        rightLegRot: [0.1, -0.08, 0.05],
-        leftElbow: 0.44,
-        rightElbow: lerp(0.42, 0.62, headTurn),
-        leftKnee: 0.14,
-        rightKnee: 0.12,
-        capeRot: capeWind(0.28, 5.4),
-        capeSwayY: Math.sin(t * 3.1) * 0.16,
-        browAngle: lerp(0.06, 0.34, browDetermined),
-        browLift: lerp(0.05, -0.18, browDetermined),
-        blink,
-        tool: 'sword',
-        toolRot: [lerp(0.25, 0.18, headTurn), 0, -0.22],
-        glintIntensity: glint,
-      });
-
-      // Creamy Mine-imator 2.0 52mm portrait Depth-of-Field focused squarely on Ayrux!
-      const focusD = Math.hypot(camX - HERO_CLIFF_POS.x, camY - (HERO_CLIFF_POS.y + 1.35), camZ - HERO_CLIFF_POS.z);
-      this.post.setDof(focusD, 1.85, 7.5);
-      this.post.bloom.strength = 0.14 + glint * 0.09;
-      gu.uStreak.value = 0.06 + glint * 0.22;
-      gu.uFlash.value = glint * 0.05;
-      gu.uFlashColor.value.set('#fff3d1');
-      gu.uChromatic.value = 0;
-      gu.uShadowTint.value.set('#26446b');
-      gu.uHighlightTint.value.set('#fff5df');
-      gu.uTintAmount.value = 0.1;
-    }
-
-    // ------------------------------------------------------------------
-    // SHOT 3: Floating Islands Dive (4.50s–6.50s | F135–F195)
-    // ------------------------------------------------------------------
-    else if (shot.id === 3) {
-      const lt = t - 4.5;
-      const p = clamp(lt / 2.0, 0, 1);
-
-      this.islands.update(t);
-      // Shift sky from crisp vivid Mine-imator azure smoothly into glowing emerald abyss mist
-      const deepMix = smoothstep(0.45, 0.98, p);
-      this.sky.setPalette('#1058cc', '#49a6f5', '#8cccf7', '#085239', '#ffefc2', [0.22, 0.45, -0.86], 0.38);
-      const fogA = new THREE.Color('#6dbef0');
-      const fogB = new THREE.Color('#094a34');
-      this.fog.color.copy(fogA).lerp(fogB, deepMix);
-      this.fog.density = lerp(0.009, 0.02, deepMix);
-      this.hemiLight.color.set('#bce4ff');
-      this.hemiLight.groundColor.set('#14855c');
-      this.hemiLight.intensity = 0.88;
-      this.keyLight.color.set('#fff0cc');
-      this.keyLight.intensity = 1.9;
-      this.renderer.toneMappingExposure = 0.94;
-      this.keyLight.position.set(18, 36, 14);
-      this.setShadowBounds(0, 6, -4, 28);
-      this.rimLight.color.set('#18ff98');
-      this.rimLight.intensity = 1.6 + deepMix * 2.4;
-      this.rimLight.position.set(0, -18, -18);
-      this.rimLight.target.position.set(0, 4, -6);
-
-      // Hero crouches (F135-140), launches off island (0, 17.5, 11.2), and plunges toward emerald chasm!
-      const crouch = Math.sin(clamp(lt / 0.2, 0, 1) * Math.PI);
-      const airT = clamp((lt - 0.16) / 1.84, 0, 1);
-      const eAir = easeInQuad(airT);
-      const hx = Math.sin(airT * Math.PI * 1.1) * 1.1;
-      const hy = 17.5 + Math.sin(clamp(airT * 2.6, 0, Math.PI)) * 1.85 - eAir * 35.5;
-      const hz = lerp(10.6, -18.0, airT);
-      // In Three.js Euler XYZ, rotY=PI applies before rotX, so NEGATIVE rotX pitches head-first DOWN-FORWARD (-Z/-Y) with back & cape facing camera!
-      const divePitch = lerp(-0.36, -1.26, easeOutCubic(clamp(airT / 0.45, 0, 1)));
-
-      this.hero.applyPose({
-        pos: [hx, hy, hz],
-        rotY: Math.PI, // facing -Z toward the abyss
-        rotX: airT > 0 ? divePitch : 0,
-        squash: airT > 0 ? [0.94, 1.14, 0.94] : [1 + crouch * 0.12, 1 - crouch * 0.18, 1 + crouch * 0.12],
-        pelvisY: airT > 0 ? 0 : -crouch * 0.24,
-        torsoRot: [airT > 0 ? 0.14 : crouch * 0.32, 0, 0],
-        headRot: [airT > 0 ? -0.46 : 0.15, 0, 0],
-        leftArmRot: [airT > 0 ? 0.48 : 0.65 * crouch, 0, airT > 0 ? 0.56 : 0.2],
-        rightArmRot: [airT > 0 ? 0.48 : 0.65 * crouch, 0, airT > 0 ? -0.56 : -0.2],
-        leftLegRot: [airT > 0 ? 0.16 : -0.35 * crouch, 0, -0.08],
-        rightLegRot: [airT > 0 ? 0.28 : 0.25 * crouch, 0, 0.08],
-        leftElbow: airT > 0 ? 0.45 : 0.72 * crouch,
-        rightElbow: airT > 0 ? 0.45 : 0.72 * crouch,
-        leftKnee: airT > 0 ? 0.35 : 0.85 * crouch,
-        rightKnee: airT > 0 ? 0.58 : 0.72 * crouch,
-        capeRot: airT > 0
-          ? [0.78 + Math.sin(t * 28) * 0.12, 0.14 + Math.cos(t * 32) * 0.16, 0.12 + Math.sin(t * 36) * 0.18]
-          : capeWind(0.25, 6),
-        tool: 'none',
-      });
-
-      // Exhilarating banked FPV drone swoop closer behind Ayrux so his heroic diving silhouette reads clearly!
-      const weave = Math.sin(p * Math.PI * 1.85) * (isVert ? 1.5 : 2.6);
-      camX = hx + lerp(1.8, 0.45, p) + weave * (1 - deepMix * 0.5);
-      camY = hy + lerp(2.2, 2.9, p);
-      camZ = hz + lerp(4.8, 3.3, p);
-      lookX = lerp(hx, 0, deepMix * 0.65);
-      lookY = lerp(hy - 0.6, -18.5, smoothstep(0.15, 0.95, p));
-      lookZ = lerp(hz - 4.0, -19.0, smoothstep(0.15, 0.95, p));
-      roll = -Math.sin(p * Math.PI * 1.85) * 0.23; // dramatic -13° -> +11° FPV bank!
-      fov = lerp(isVert ? 74 : 64, isVert ? 86 : 76, p);
-
-      this.post.bloom.strength = 0.22 + deepMix * 0.1;
-      // Subtle speed/plunge emerald flash right at cavern entry (p > 0.92)
-      const plungeFlash = smoothstep(0.92, 1.0, p);
-      gu.uFlash.value = plungeFlash * 0.22;
-      gu.uFlashColor.value.set('#7affc4');
-      gu.uChromatic.value = 0;
-      gu.uStreak.value = 0.22;
-    }
-
-    // ------------------------------------------------------------------
-    // SHOT 4: Glowing Emerald Cave Reveal (6.50s–8.50s | F195–F255)
-    // ------------------------------------------------------------------
-    else if (shot.id === 4) {
-      const lt = t - 6.5;
-      const p = clamp(lt / 2.0, 0, 1);
-
-      this.cave.update(t);
-      this.sky.setPalette('#03120e', '#051f18', '#0a3b2c', '#020b08', '#42ffb0', [0, 1, 0], 0.35);
-      this.fog.color.set('#05261c');
-      this.fog.density = 0.036;
-      this.hemiLight.color.set('#b8f5e0');
-      this.hemiLight.groundColor.set('#2c3d32');
-      this.hemiLight.intensity = 0.82;
-      this.keyLight.color.set('#fff2e0'); // warm neutral skylight key so Ayrux's skin stays warm peach (not dark green!)
-      this.keyLight.intensity = 1.85;
-      this.renderer.toneMappingExposure = 0.92;
-      this.keyLight.position.set(1.5, 14, 3.0);
-      this.setShadowBounds(0, 1.5, 0, 12);
-      this.rimLight.color.set('#14ff92');
-      this.rimLight.intensity = 2.8;
-      this.rimLight.position.set(-4, 4, -10);
-      this.rimLight.target.position.set(0, 1, 0);
-      this.scene.environmentIntensity = 0.42;
-      this.renderer.toneMappingExposure = 0.94;
-
-      // Ayrux drops from skylight and lands on pedestal (0, 0, 0) at t = 7.00s (F210, lt = 0.50s)
-      const landLt = 0.5;
-      let hy = 0;
-      let crouch = 0;
-      let squashY = 1;
-      let squashXZ = 1;
-      let capeSnap = 0;
-      let headYaw = 0;
-
-      if (lt < landLt) {
-        const fp = lt / landLt;
-        hy = lerp(9.8, 0.0, easeInQuad(fp));
-        squashY = 1.18;
-        squashXZ = 0.9;
-        capeSnap = 1.25;
-      } else {
-        const dtL = lt - landLt;
-        // Heavy superhero three-point crouch F210-F216, hold, smooth rise F222-F242
-        const squashEnv = Math.exp(-dtL * 11) * Math.sin(clamp(dtL / 0.14, 0, 1) * Math.PI);
-        squashY = 1 - squashEnv * 0.24;
-        squashXZ = 1 + squashEnv * 0.18;
-        crouch = 1 - easeInOutCubic(clamp((dtL - 0.34) / 0.68, 0, 1));
-        // Delayed follow-through cape snap settling late at F222 (dtL = 0.40s)
-        capeSnap = Math.exp(-dtL * 5.2) * 1.15;
-        // Curious survey head look left -> right after standing
-        headYaw = Math.sin(clamp((dtL - 0.72) / 0.72, 0, 1) * Math.PI * 1.2) * 0.32;
+      // Subtle warm flicker pop on the first ignition spark
+      if (t >= 0.36 && t < 0.42) {
+        gu.uFlash.value = (1 - (t - 0.36) / 0.06) * 0.08;
+        (gu.uFlashColor.value as THREE.Color).set('#ffe8c4');
       }
+      this.post.bloom.threshold = 0.78;
+      this.post.bloom.strength = 0.34;
+      this.post.bloom.radius = 0.65;
+      gu.uVignette.value = 0.62;
+      (gu.uShadowTint.value as THREE.Color).set('#120c07');
+      (gu.uHighlightTint.value as THREE.Color).set('#fff2db');
+      gu.uTintAmount.value = 0.16;
+      gu.uContrast.value = 1.07;
+      gu.uSaturation.value = 1.02;
+    }
 
-      const drawPick = smoothstep(1.38, 1.72, lt);
-      this.hero.applyPose({
-        pos: [0, hy, 0],
-        rotY: lerp(0.18, -0.08, p),
-        squash: [squashXZ, squashY, squashXZ],
-        pelvisY: -crouch * 0.34,
-        torsoRot: [crouch * 0.56 - (1 - crouch) * 0.04, crouch * 0.22, 0],
-        headRot: [crouch * -0.25 + (1 - crouch) * -0.14, headYaw, 0],
-        leftArmRot: [crouch * -0.95 + 0.05, 0, crouch * 0.24 + 0.12],
-        rightArmRot: [crouch * 0.78 - drawPick * 0.48, 0, -0.18 - crouch * 0.22],
-        leftLegRot: [crouch * -0.95, 0.12, -0.1],
-        rightLegRot: [crouch * 0.55, -0.12, 0.1],
-        leftElbow: crouch * 0.35 + 0.28,
-        rightElbow: crouch * 1.05 + drawPick * 0.65 + 0.25,
-        leftKnee: crouch * 1.48 + 0.14,
-        rightKnee: crouch * 1.25 + 0.12,
-        capeRot: [
-          0.24 + capeSnap + Math.sin(t * 4) * 0.08,
-          0.16 + capeSnap * 0.65 + Math.sin(t * 4 - 1) * 0.08,
-          0.18 + capeSnap * 0.4 + Math.sin(t * 4 - 2) * 0.09,
-        ],
-        browAngle: lerp(-0.14, 0.24, drawPick),
-        browLift: lerp(0.28, -0.1, drawPick),
-        tool: drawPick > 0.2 ? 'pickaxe' : 'none',
+    // =========================================================================
+    // SHOT 2 (2.40–5.00s): Moonlit Snowy Taiga — Wide Crossing + Observer (image-2!)
+    // =========================================================================
+    else if (t < 5.0) {
+      const lt = t - 2.4;
+      const p = invLerp(0, 2.6, lt);
+
+      this.room.group.visible = false;
+      this.taiga.group.visible = true;
+      this.hero.root.visible = true;
+      this.scene.background = new THREE.Color('#010308');
+      this.scene.fog = this.taigaFog;
+      this.taigaFog.color.set('#0e2038');
+      this.taigaFog.density = 0.025;
+      this.ambientHemi.intensity = 0.0;
+      this.renderer.toneMappingExposure = 1.08;
+
+      this.taiga.moonLight.intensity = 3.85;
+      this.taiga.hemiLight.intensity = 0.62;
+      this.taiga.rimLight.intensity = 1.05;
+
+      this.taiga.update({
+        t,
+        moonAzimuth: 0.31,
+        moonElevation: 0.44,
+        moonGlow: 1.18,
+        showLantern: false,
+        snowOpacity: 0.58,
       });
 
-      // Sweeping cathedral glide decelerating toward pedestal + landing shake
+      // Ayrux strides steadily right-to-left INSIDE the shadowed lower-right foreground carrying the Observer (exact image-2!)
+      const walkX = lerp(2.85, 0.75, p);
+      const walkZ = lerp(2.55, 2.05, p);
+      const cycle = lt * 4.8; // synced with ~0.65s snow footsteps!
+      const stride = Math.sin(cycle);
+      const bob = Math.abs(Math.cos(cycle)) * 0.065;
+      this.hero.applyPose({
+        x: walkX,
+        y: 0.5 + bob,
+        z: walkZ,
+        rotY: -Math.PI * 0.54, // facing left across the clearing
+        bodyX: 0.12 + Math.abs(stride) * 0.04,
+        headX: 0.05,
+        headY: 0.38, // subtle glance slightly toward the camera so glowing magenta eyes read crisply!
+        // Both arms bent forward cradling the vanilla Observer block
+        leftArmX: -0.92,
+        leftArmY: -0.18,
+        leftArmZ: 0.08,
+        leftElbow: -0.68,
+        rightArmX: -0.92,
+        rightArmY: 0.18,
+        rightArmZ: -0.08,
+        rightElbow: -0.68,
+        leftLegX: stride * 0.58,
+        rightLegX: -stride * 0.58,
+        leftKnee: Math.max(0, -stride) * 0.48 + 0.08,
+        rightKnee: Math.max(0, stride) * 0.48 + 0.08,
+        eyeGlow: 1.65,
+        brow: 0.12,
+        carryObserver: true,
+        observerLit: false,
+        showSword: false,
+        showCape: false,
+      });
+
+      // Exact image-2 low wide-angle vista: icy snow clearing, left dark spruce overhang + ferns, square moon upper-right, Ayrux lower-right!
       const ep = easeOutCubic(p);
-      const arc = lerp(-0.42, 0.24, ep);
-      const dist = lerp(isVert ? 10.6 : 9.4, isVert ? 4.8 : 3.9, ep);
-      const sk = impactShake(t, 7.0, 0.36, 0.22, 2);
-      camX = Math.sin(arc) * dist + sk.x;
-      camY = lerp(5.4, 1.68, ep) + sk.y;
-      camZ = Math.cos(arc) * dist;
-      lookX = 0;
-      lookY = lerp(2.6, 1.08, ep);
-      lookZ = -1.2 * (1 - ep);
-      roll = lerp(-0.08, 0.015, ep) + sk.roll;
-      fov = isVert ? 60 : 50;
+      camPos.set(lerp(-0.45, -1.05, ep), lerp(1.48, 1.56, ep), lerp(7.85, 7.15, ep));
+      camLook.set(lerp(0.95, 0.55, ep), lerp(3.15, 3.25, ep), -8.5);
+      camFov = 48 + fovPad;
 
-      // Soft entry flash decaying from Shot 3 plunge
-      const entryFlash = Math.exp(-lt * 10) * 0.18;
-      gu.uFlash.value = entryFlash;
-      gu.uFlashColor.value.set('#7affc4');
-      gu.uChromatic.value = 0;
-      this.post.setDof(dist, 3.8, 4.0);
-      this.post.bloom.strength = 0.14;
-      gu.uStreak.value = 0.05;
-      gu.uShadowTint.value.set('#083024');
-      gu.uHighlightTint.value.set('#e0fff4');
-      gu.uTintAmount.value = 0.14;
+      this.camera.fov = camFov;
+      this.camera.aspect = this.width / this.height;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.copy(camPos);
+      this.camera.lookAt(camLook);
+
+      // REAL occlusion-based volumetric cobalt-blue moonlight god-rays slicing through the spruce leaves!
+      this.updateMoonGodRays(2.15, '#4c8ef0');
+      this.post.bloom.threshold = 0.92;
+      this.post.bloom.strength = 0.34;
+      this.post.bloom.radius = 0.55;
+      gu.uVignette.value = 0.52;
+      (gu.uShadowTint.value as THREE.Color).set('#040b18');
+      (gu.uHighlightTint.value as THREE.Color).set('#e6f2ff');
+      gu.uTintAmount.value = 0.16;
+      gu.uContrast.value = 1.1;
+      gu.uSaturation.value = 1.08;
     }
 
-    // ------------------------------------------------------------------
-    // SHOT 5: Quick Flash 1 — MINING (8.50s–9.50s | F255–F285)
-    // ------------------------------------------------------------------
-    else if (shot.id === 5) {
-      const lt = t - 8.5;
-      const hitLt = 0.5; // Beat 19, t = 9.00s (F270)
-      this.cave.update(t);
-      this.sky.setPalette('#03100d', '#041b15', '#093427', '#020806', '#2effa0', [0, 1, 0], 0.25);
-      this.fog.color.set('#052119');
-      this.fog.density = 0.045;
-      this.hemiLight.color.set('#bff5e2');
-      this.hemiLight.groundColor.set('#2b3b30');
-      this.hemiLight.intensity = 0.84;
-      this.keyLight.color.set('#fff2e2');
-      this.keyLight.intensity = 1.95;
-      this.renderer.toneMappingExposure = 0.94;
-      this.keyLight.position.set(3.8, 5.5, 1.2);
-      this.setShadowBounds(5.6, 1.0, -3.2, 5);
-      this.rimLight.color.set('#18ff92');
-      this.rimLight.intensity = 3.2;
-      this.rimLight.position.set(7.5, 3.0, -4.5);
-      this.rimLight.target.position.set(5.1, 1.1, -3.2);
+    // =========================================================================
+    // SHOT 3 (5.00–7.00s): Dark Room Close-Up — Ayrux Looks Up, Eyes Ignite
+    // =========================================================================
+    else if (t < 7.0) {
+      const lt = t - 5.0;
+      const p = invLerp(0, 2.0, lt);
 
-      // Subtle 3-frame hit-stop velocity dip at t = 9.00..9.09s
-      let animLt = lt;
-      if (lt > hitLt && lt < hitLt + 0.09) {
-        animLt = hitLt + (lt - hitLt) * 0.2;
-      } else if (lt >= hitLt + 0.09) {
-        animLt = lt - 0.072;
-      }
+      this.room.group.visible = true;
+      this.taiga.group.visible = false;
+      this.hero.root.visible = true;
+      this.scene.background = new THREE.Color('#050302');
+      this.scene.fog = this.roomFog;
+      this.roomFog.density = 0.085;
+      this.ambientHemi.color.set('#261a10');
+      this.ambientHemi.groundColor.set('#080503');
+      this.ambientHemi.intensity = 0.34;
+      this.renderer.toneMappingExposure = 1.12;
 
-      // Strong overhead anticipation wind-up (F255..F264) -> explosive downward slam (F270)
-      let armX: number;
-      let torsoX: number;
-      let torsoY: number;
-      let pelvisY: number;
-      let sqY = 1;
-      let sqXZ = 1;
-      if (animLt < 0.3) {
-        const w = easeOutCubic(animLt / 0.3);
-        armX = lerp(-0.85, -2.85, w);
-        torsoX = lerp(0, -0.36, w);
-        torsoY = lerp(0, -0.34, w);
-        pelvisY = w * 0.09;
-        sqY = 1 + w * 0.08;
-        sqXZ = 1 - w * 0.05;
-      } else if (animLt < hitLt) {
-        const s = easeInCubic((animLt - 0.3) / (hitLt - 0.3));
-        armX = lerp(-2.85, -0.35, s);
-        torsoX = lerp(-0.36, 0.38, s);
-        torsoY = lerp(-0.34, 0.28, s);
-        pelvisY = lerp(0.09, -0.14, s);
-      } else {
-        const f = easeOutCubic(clamp((animLt - hitLt) / 0.28, 0, 1));
-        armX = lerp(-0.35, -0.58, f);
-        torsoX = lerp(0.38, 0.24, f);
-        torsoY = lerp(0.28, 0.18, f);
-        pelvisY = lerp(-0.14, -0.06, f);
-        const imp = Math.exp(-(animLt - hitLt) * 14);
-        sqY = 1 - imp * 0.16;
-        sqXZ = 1 + imp * 0.12;
-      }
-
-      this.hero.applyPose({
-        pos: [5.0, 0, -3.2],
-        rotY: Math.PI * 0.5, // facing +X straight at Emerald Ore (6.4, 0.85, -3.2)
-        squash: [sqXZ, sqY, sqXZ],
-        pelvisY,
-        torsoRot: [torsoX, torsoY, 0],
-        headRot: [torsoX * 0.35, -torsoY * 0.4, 0],
-        leftArmRot: [armX * 0.55 - 0.3, 0, 0.24],
-        rightArmRot: [armX, 0, -0.08],
-        leftLegRot: [-0.34, 0, -0.06],
-        rightLegRot: [0.36, 0, 0.06],
-        leftElbow: 0.92,
-        rightElbow: animLt < hitLt ? 0.85 : 0.42,
-        leftKnee: 0.46,
-        rightKnee: 0.52,
-        capeRot: animLt < hitLt ? [0.65, 0.4, 0.3] : [0.22, 0.55, 0.72],
-        browAngle: 0.38,
-        browLift: -0.22,
-        tool: 'pickaxe',
-        toolRot: [0.06, 0, 0],
+      const obsLit = lt > 1.35;
+      this.room.update({
+        t,
+        lampPower: 0.92 + Math.sin(t * 38) * 0.02,
+        showTableSword: true,
+        showTableObserver: true,
+        observerLit: obsLit,
+        showRedstoneTorch: true,
       });
 
-      const sk = impactShake(t, 9.0, 0.34, 0.26, 3);
-      const push = easeOutCubic(clamp(lt / 1.0, 0, 1));
-      camX = lerp(5.1, 5.45, push) + sk.x;
-      camY = lerp(1.18, 1.08, push) + sk.y;
-      camZ = lerp(isVert ? 0.85 : -0.15, isVert ? 0.25 : -0.72, push);
-      lookX = 5.72;
-      lookY = 1.02;
-      lookZ = -3.2;
-      roll = -0.03 + sk.roll;
-      fov = isVert ? 54 : 44;
+      // Slowly raise head from bowed shadow straight toward camera lens (0.35s -> 1.55s)!
+      const lift = easeInOutCubic(invLerp(0.35, 1.55, lt));
+      const blink = lt > 0.2 && lt < 0.36 ? Math.sin(((lt - 0.2) / 0.16) * Math.PI) : 0;
+      const reach = easeOutCubic(invLerp(0.95, 1.75, lt));
+      this.hero.applyPose({
+        x: 0.24,
+        y: 0.06,
+        z: -0.34,
+        rotY: -0.14,
+        bodyX: lerp(0.28, 0.16, lift),
+        bodyY: 0.04,
+        headX: lerp(0.42, -0.04, lift),
+        headY: lerp(0.18, 0.02, lift),
+        headZ: lerp(0.06, -0.02, lift),
+        leftArmX: -0.82,
+        leftArmY: -0.24,
+        leftArmZ: 0.24,
+        leftElbow: -1.06,
+        rightArmX: lerp(-0.8, -1.02, reach),
+        rightArmY: lerp(0.28, 0.16, reach),
+        rightArmZ: -0.18,
+        rightElbow: lerp(-0.94, -0.58, reach),
+        leftLegX: -1.42,
+        rightLegX: -1.48,
+        leftKnee: 1.48,
+        rightKnee: 1.48,
+        eyeGlow: lerp(1.0, 1.55, lift),
+        blink,
+        brow: lerp(0.12, 0.38, lift),
+        carryObserver: false,
+        showSword: false,
+        showCape: false,
+      });
 
-      const dtH = t - 9.0;
-      if (dtH >= 0) {
-        const fl = Math.exp(-dtH * 15);
-        gu.uFlash.value = fl * 0.22;
-        gu.uFlashColor.value.set('#baffde');
-        gu.uChromatic.value = fl * 0.0025;
-      }
-      this.post.setDof(Math.abs(camZ - -3.2), 2.4, 5.8);
-      this.post.bloom.strength = 0.15;
-      gu.uStreak.value = dtH >= 0 ? Math.exp(-dtH * 8) * 0.2 : 0.05;
-      gu.uShadowTint.value.set('#07291e');
-      gu.uHighlightTint.value.set('#e2fff5');
-      gu.uTintAmount.value = 0.14;
+      // Tight intense creep-in with silky shallow DOF keeping Ayrux's eyes razor-sharp & unobstructed!
+      const ep = easeInOutCubic(p);
+      camPos.set(lerp(-0.12, -0.02, ep), lerp(1.78, 1.82, ep), lerp(2.1, 1.62, ep));
+      camLook.set(0.18, lerp(1.66, 1.72, lift), -0.15);
+      camFov = 36 + fovPad;
+
+      this.post.setDof(camPos.distanceTo(new THREE.Vector3(0.22, 1.72, -0.2)), 1.05, 5.2);
+      this.post.bloom.threshold = 0.72;
+      this.post.bloom.strength = 0.36;
+      this.post.bloom.radius = 0.62;
+      gu.uVignette.value = 0.66;
+      (gu.uShadowTint.value as THREE.Color).set('#120a08');
+      (gu.uHighlightTint.value as THREE.Color).set('#ffe8cc');
+      gu.uTintAmount.value = 0.18;
+      gu.uContrast.value = 1.09;
+      gu.uSaturation.value = 1.04;
     }
 
-    // ------------------------------------------------------------------
-    // SHOT 6: Quick Flash 2 — CRAFTING (9.50s–10.50s | F285–F315)
-    // ------------------------------------------------------------------
-    else if (shot.id === 6) {
-      const lt = t - 9.5;
-      this.craft.update(t);
-      this.sky.setPalette('#120c09', '#1e140e', '#301d12', '#0a0705', '#ffaa44', [0, 0.2, -1], 0.2);
-      this.fog.color.set('#141010');
-      this.fog.density = 0.065;
-      this.hemiLight.color.set('#ffdfb0');
-      this.hemiLight.groundColor.set('#3d2618');
-      this.hemiLight.intensity = 0.62;
-      this.keyLight.color.set('#ffda9e');
-      this.keyLight.intensity = 1.08;
-      this.keyLight.position.set(2.5, 4.8, 3.2);
-      this.setShadowBounds(0, 0.8, 0, 5);
-      this.rimLight.color.set('#38f7ff');
-      this.rimLight.intensity = 1.15;
-      this.rimLight.position.set(0, 3.2, -4.5);
-      this.rimLight.target.position.set(0, 1.2, 0);
-      this.renderer.toneMappingExposure = 0.88;
+    // =========================================================================
+    // SHOT 4 (7.00–9.20s): Lantern Ridge — Swinging Warm Lantern vs Cold Moon
+    // =========================================================================
+    else if (t < 9.2) {
+      const lt = t - 7.0;
+      const p = invLerp(0, 2.2, lt);
 
-      // Hero leans over crafting table (helmet OFF to show 3D fluffy hair & sapphire eyes!), then reaches for forged sword!
-      const forged = lt >= 0.5;
-      const tapPulse = !forged ? Math.abs(Math.sin(lt * Math.PI * 6.5)) : 0;
-      const reach = forged ? easeOutBack(clamp((lt - 0.5) / 0.36, 0, 1), 1.3) : 0;
-      this.hero.applyPose({
-        pos: [-0.18, 0, -1.08],
-        rotY: 0.14,
-        helmetVisible: false,
-        pelvisY: forged ? reach * 0.04 : -0.08,
-        torsoRot: [forged ? lerp(0.24, -0.04, reach) : 0.26, forged ? reach * 0.14 : 0, 0],
-        headRot: [forged ? lerp(0.28, -0.1, reach) : 0.32, forged ? -0.14 : 0, 0],
-        leftArmRot: [forged ? -0.65 - reach * 0.18 : -0.7 - tapPulse * 0.25, 0, 0.22],
-        rightArmRot: [forged ? lerp(-0.85, -1.25, reach) : -0.82 + tapPulse * 0.28, -0.16, -0.2],
-        leftElbow: forged ? 0.92 : 0.85 + tapPulse * 0.2,
-        rightElbow: forged ? 0.82 : 0.95 - tapPulse * 0.2,
-        capeRot: capeWind(0.08, 4.0),
-        browAngle: 0.24,
-        tool: 'none',
+      this.room.group.visible = false;
+      this.taiga.group.visible = true;
+      this.hero.root.visible = true;
+      this.scene.background = new THREE.Color('#010308');
+      this.scene.fog = this.taigaFog;
+      this.taigaFog.color.set('#0e2038');
+      this.taigaFog.density = 0.024;
+      this.ambientHemi.intensity = 0.0;
+      this.renderer.toneMappingExposure = 1.08;
+
+      this.taiga.moonLight.intensity = 3.2;
+      this.taiga.hemiLight.intensity = 0.65;
+      this.taiga.rimLight.intensity = 1.45;
+
+      this.taiga.update({
+        t,
+        moonAzimuth: -0.18,
+        moonElevation: 0.38,
+        moonGlow: 1.15,
+        showLantern: true,
+        lanternIntensity: 9.5,
+        snowOpacity: 0.65,
       });
 
-      const sk = impactShake(t, 10.0, 0.3, 0.16, 4);
-      const ep = easeOutCubic(clamp(lt / 1.0, 0, 1));
-      const popUp = forged ? easeOutExpo(clamp((lt - 0.5) / 0.35, 0, 1)) * 0.2 : 0;
-      camX = lerp(isVert ? 1.25 : 1.85, isVert ? 0.72 : 1.22, ep) + sk.x;
-      camY = lerp(2.08, 1.82, ep) + popUp + sk.y;
-      camZ = lerp(isVert ? 4.35 : 3.65, isVert ? 3.7 : 3.05, ep);
-      lookX = 0.08;
-      lookY = lerp(1.18, 1.38, ep);
-      lookZ = -0.22;
-      roll = 0.02 + sk.roll;
-      fov = isVert ? 56 : 48;
+      // Ayrux stands heroically on the snowy cobblestone ridge (-6.2, 2.5, -6.2), sword lowered, cape rippling!
+      const stepIn = easeOutCubic(invLerp(0, 0.85, lt));
+      this.hero.applyPose({
+        x: lerp(-6.75, -6.05, stepIn),
+        y: 2.5,
+        z: lerp(-5.5, -6.15, stepIn),
+        rotY: Math.PI * 0.72, // rear three-quarter profile so glowing eye & moon rim both read cleanly!
+        bodyX: 0.06,
+        headX: -0.06,
+        headY: lerp(-0.15, -0.58, easeInOutCubic(p)), // glances cleanly over shoulder toward lantern & camera!
+        leftArmX: 0.12,
+        leftArmZ: 0.14,
+        leftElbow: -0.22,
+        rightArmX: 0.24,
+        rightArmZ: -0.18,
+        rightElbow: -0.28,
+        leftLegX: lerp(0.32, 0.08, stepIn),
+        rightLegX: lerp(-0.28, -0.06, stepIn),
+        leftKnee: 0.08,
+        rightKnee: 0.06,
+        eyeGlow: 1.45,
+        showSword: true,
+        showCape: true,
+        capeWind: 0.48 + Math.sin(t * 2.1) * 0.12,
+        capePhase: t * 3.8,
+      });
 
-      const dtF = t - 10.0;
-      if (dtF >= 0) {
-        const fl = Math.exp(-dtF * 12);
-        gu.uFlash.value = fl * 0.22;
-        gu.uFlashColor.value.set('#d4ffff');
-        gu.uChromatic.value = 0;
-      }
-      this.post.setDof(Math.hypot(camX - 0.1, camY - 1.35, camZ - -0.35), 2.1, 7.2);
-      this.post.bloom.strength = 0.13 + (dtF >= 0 ? Math.exp(-dtF * 7) * 0.1 : 0);
-      gu.uStreak.value = dtF >= 0 ? Math.exp(-dtF * 6) * 0.16 + 0.04 : 0.04;
-      gu.uShadowTint.value.set('#2c1a0d');
-      gu.uHighlightTint.value.set('#fff5de');
+      // 100% unobstructed sweeping arc in open snow clearing framing full swinging warm lantern + Ayrux + moonlit pines!
+      const ep = easeInOutCubic(p);
+      camPos.set(lerp(-1.85, -2.75, ep), lerp(3.38, 3.62, ep), lerp(-0.25, -0.95, ep));
+      camLook.set(lerp(-5.15, -5.05, ep), lerp(3.05, 3.22, ep), -6.2);
+      camFov = 48 + fovPad;
+
+      this.camera.fov = camFov;
+      this.camera.aspect = this.width / this.height;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.copy(camPos);
+      this.camera.lookAt(camLook);
+
+      this.updateMoonGodRays(1.65, '#72aaf0');
+      this.post.setDof(camPos.distanceTo(new THREE.Vector3(-6.1, 3.6, -6.2)), 2.8, 3.2);
+      this.post.bloom.threshold = 0.72;
+      this.post.bloom.strength = 0.34;
+      this.post.bloom.radius = 0.62;
+      gu.uVignette.value = 0.5;
+      (gu.uShadowTint.value as THREE.Color).set('#081326');
+      (gu.uHighlightTint.value as THREE.Color).set('#e8eef8');
       gu.uTintAmount.value = 0.12;
+      gu.uContrast.value = 1.07;
+      gu.uSaturation.value = 1.06;
     }
 
-    // ------------------------------------------------------------------
-    // SHOT 7: Quick Flash 3 — FIGHTING (10.50s–11.50s | F315–F345)
-    // ------------------------------------------------------------------
-    else if (shot.id === 7) {
-      const lt = t - 10.5;
-      const slashLt = 0.5; // Beat 23, t = 11.00s (F330)
-      this.fight.update(t);
-      this.sky.setPalette('#0e0712', '#1c0b0e', '#4f1b0a', '#260904', '#ff6a1f', [0, -0.2, -1], 0.35);
-      this.fog.color.set('#1a0d10');
-      this.fog.density = 0.044;
-      this.hemiLight.color.set('#a8e8d8');
-      this.hemiLight.groundColor.set('#9e3610');
-      this.hemiLight.intensity = 0.85;
-      this.keyLight.color.set('#ffd9b0');
-      this.keyLight.intensity = 2.05;
-      this.renderer.toneMappingExposure = 0.94;
-      this.keyLight.position.set(-2.5, 4.5, 4.5);
-      this.setShadowBounds(0.4, 1.0, 0, 7);
-      this.rimLight.color.set('#28ffa8');
-      this.rimLight.intensity = 3.0;
-      this.rimLight.position.set(1.5, 4.2, -6.5);
-      this.rimLight.target.position.set(0, 1, 0);
+    // =========================================================================
+    // SHOT 5 (9.20–9.90s): Quick Cut — Snow Boot Crunch & Redstone Trail Pulse
+    // =========================================================================
+    else if (t < 9.9) {
+      const lt = t - 9.2;
+      const p = invLerp(0, 0.7, lt);
+      const stompP = easeOutQuart(invLerp(0.0, 0.2, lt));
+      const redP = invLerp(0.18, 0.68, lt);
 
-      // Coil deep combat anticipation (F315..F324) -> explosive diagonal sword slash (F330)!
-      let hx = -1.25;
-      let torsoY = 0;
-      let torsoX = 0;
-      let rArmX = -1.1;
-      let rArmZ = -0.2;
-      let rArmY = 0;
-      let pelvisY = -0.18;
+      this.room.group.visible = false;
+      this.taiga.group.visible = true;
+      this.hero.root.visible = true;
+      this.scene.background = new THREE.Color('#040a14');
+      this.scene.fog = this.taigaFog;
+      this.taigaFog.color.set('#142844');
+      this.taigaFog.density = 0.04;
+      this.ambientHemi.intensity = 0.0;
+      this.renderer.toneMappingExposure = 1.06;
 
-      if (lt < 0.34) {
-        const c = easeOutCubic(lt / 0.34);
-        hx = lerp(-1.45, -1.62, c);
-        pelvisY = lerp(-0.12, -0.34, c);
-        torsoX = lerp(0.15, 0.32, c);
-        torsoY = lerp(-0.2, -0.92, c);
-        rArmX = lerp(-0.9, -1.75, c);
-        rArmY = lerp(0, -0.95, c);
-        rArmZ = -0.45;
-      } else if (lt < slashLt) {
-        const s = easeInCubic((lt - 0.34) / (slashLt - 0.34));
-        hx = lerp(-1.62, -0.58, s);
-        pelvisY = lerp(-0.34, -0.2, s);
-        torsoX = lerp(0.32, 0.24, s);
-        torsoY = lerp(-0.92, 0.78, s);
-        rArmX = lerp(-1.75, -0.85, s);
-        rArmY = lerp(-0.95, 0.95, s);
-        rArmZ = lerp(-0.45, 0.38, s);
-      } else {
-        const f = easeOutCubic(clamp((lt - slashLt) / 0.42, 0, 1));
-        hx = lerp(-0.58, -0.32, f);
-        pelvisY = lerp(-0.2, -0.12, f);
-        torsoX = lerp(0.24, 0.14, f);
-        torsoY = lerp(0.78, 0.96, f);
-        rArmX = lerp(-0.85, -0.72, f);
-        rArmY = lerp(0.95, 1.15, f);
-        rArmZ = lerp(0.38, 0.48, f);
-      }
+      this.taiga.moonLight.intensity = 2.6;
+      this.taiga.hemiLight.intensity = 1.1;
 
-      this.hero.applyPose({
-        pos: [hx, 0, 0.22],
-        rotY: Math.PI * 0.44, // facing right toward Creeper
-        pelvisY,
-        torsoRot: [torsoX, torsoY, 0],
-        headRot: [-0.08, -torsoY * 0.55, 0],
-        leftArmRot: [0.55, 0, 0.52],
-        rightArmRot: [rArmX, rArmY, rArmZ],
-        leftLegRot: [-0.56, 0.15, -0.14],
-        rightLegRot: [0.58, -0.15, 0.14],
-        leftElbow: 0.95,
-        rightElbow: lt < slashLt ? 0.98 : 0.34,
-        leftKnee: 0.78,
-        rightKnee: 0.62,
-        capeRot: lt < slashLt ? [0.46, 0.16, 0.08] : [0.68, -0.08, 0.14],
-        capeSwayY: lt >= slashLt ? -0.32 : 0.18,
-        browAngle: 0.44,
-        browLift: -0.26,
-        tool: 'sword',
-        toolRot: [0.05, 0, lt >= slashLt ? -0.35 : 0.1],
+      this.taiga.update({
+        t,
+        moonAzimuth: 0.28,
+        moonElevation: 0.4,
+        moonGlow: 0.95,
+        showLantern: false,
+        redstoneProgress: redP,
+        snowBurstT: lt >= 0.18 ? lt - 0.18 : -1,
+        snowOpacity: 0.55,
       });
 
-      const sk = impactShake(t, 11.0, 0.4, 0.34, 5);
-      const p = clamp(lt / 1.0, 0, 1);
-      // Accelerating whip-zoom after slash into the pre-drop void
-      const whip = smoothstep(0.65, 1.0, p);
-      camX = lerp(-0.15, 0.65, easeInOutCubic(p)) + sk.x;
-      camY = lerp(1.22, 1.12, p) + sk.y;
-      camZ = lerp(isVert ? 6.5 : 4.85, isVert ? 3.2 : 2.35, easeInQuad(p) * 0.55 + whip * 0.45);
-      lookX = lerp(0.42, 0.55, p);
-      lookY = 1.06;
-      lookZ = -0.22;
-      roll = -0.12 + sk.roll - whip * 0.14; // aggressive -7° Dutch tilt
-      fov = lerp(isVert ? 60 : 50, isVert ? 74 : 62, whip);
+      this.hero.applyPose({
+        x: 0.0,
+        y: 0.5,
+        z: 2.35,
+        rotY: Math.PI, // facing straight down the glowing redstone trail (-Z)
+        bodyX: 0.14,
+        leftLegX: 0.25,
+        rightLegX: lerp(-0.92, -0.34, stompP),
+        rightKnee: lerp(0.95, 0.12, stompP),
+        leftKnee: 0.18,
+        eyeGlow: 0,
+        showSword: true,
+        showCape: false,
+      });
 
-      const dtS = t - 11.0;
-      if (dtS >= 0) {
-        const fl = Math.exp(-dtS * 14);
-        gu.uFlash.value = fl * 0.24;
-        gu.uFlashColor.value.set('#ffe4a8');
-        gu.uChromatic.value = fl * 0.003;
-      }
-      // Creamy Mine-imator 2.0 combat bokeh (hero + Creeper sharp, Nether portal & lava glowing soft!)
-      this.post.setDof(Math.hypot(camX - 0.35, camY - 1.05, camZ - 0.1), 2.6, 7.6);
-      this.post.bloom.strength = 0.16 + (dtS >= 0 ? Math.exp(-dtS * 7) * 0.1 : 0);
-      gu.uStreak.value = dtS >= 0 ? Math.exp(-dtS * 6) * 0.22 + 0.05 : 0.04;
-      gu.uShadowTint.value.set('#142a38');
-      gu.uHighlightTint.value.set('#ffe5c4');
-      gu.uTintAmount.value = 0.14;
+      const shk = impactShake(lt, 0.18, 0.28, 0.065, 3);
+      camPos.set(lerp(1.42, 1.12, p) + shk.x, 0.94 + shk.y, lerp(3.75, 3.22, p));
+      camLook.set(0.0, 0.72, lerp(1.5, -0.8, p));
+      camFov = 42 + fovPad;
+      camRoll = shk.roll;
+
+      this.post.setDof(1.85, 1.35, 5.4);
+      this.post.bloom.threshold = 0.68;
+      this.post.bloom.strength = 0.4;
+      gu.uVignette.value = 0.56;
+      (gu.uShadowTint.value as THREE.Color).set('#0b1020');
+      (gu.uHighlightTint.value as THREE.Color).set('#ffd8de');
+      gu.uTintAmount.value = 0.15;
     }
 
-    // ------------------------------------------------------------------
-    // SHOTS 8 & 9: Pre-Drop Suction + AYRUX 3D Block Logo Slam (11.5–15.0s)
-    // ------------------------------------------------------------------
-    else {
-      this.logo.update(t, aspect, this.height);
-      const isDrop = t >= 12.0;
-      const dt = t - 12.0;
+    // =========================================================================
+    // SHOT 6 (9.90–10.60s): Quick Cut — Violent Lamp Flicker, Rising Tall
+    // =========================================================================
+    else if (t < 10.6) {
+      const lt = t - 9.9;
+      const p = invLerp(0, 0.7, lt);
+      const stand = easeOutCubic(p);
+      const lamp = lampFlickerViolent(p);
 
-      this.sky.setPalette('#09102e', '#1e1b42', isDrop ? '#6e2e0e' : '#241008', '#08050a', '#ff9e2c', [0, 0.12, -1], isDrop ? 0.24 : 0.12);
-      this.fog.color.set('#140d14');
-      this.fog.density = 0.015;
-      this.hemiLight.color.set('#ffd996');
-      this.hemiLight.groundColor.set('#2e1305');
-      this.hemiLight.intensity = isDrop ? 0.62 : 0.24;
-      this.keyLight.color.set('#fff1cc');
-      this.keyLight.intensity = isDrop ? 1.18 : 0.32;
-      this.keyLight.position.set(-4, 7, 11);
-      this.setShadowBounds(0, 0, 0, 12);
-      this.rimLight.color.set('#ff9924');
-      this.rimLight.intensity = isDrop ? 1.45 : 0.28;
-      this.rimLight.position.set(0, 3, -9);
-      this.rimLight.target.position.set(0, 0.4, 0);
-      this.scene.environmentIntensity = isDrop ? 0.48 : 0.14;
-      this.renderer.toneMappingExposure = isDrop ? 0.88 : 0.86;
+      this.room.group.visible = true;
+      this.taiga.group.visible = false;
+      this.hero.root.visible = true;
+      this.scene.background = new THREE.Color('#050302');
+      this.scene.fog = this.roomFog;
+      this.roomFog.density = 0.075;
+      this.ambientHemi.intensity = 0.08 + lamp * 0.22;
+      this.renderer.toneMappingExposure = 1.12;
 
-      if (!isDrop) {
-        // Shot 8: Rapid anticipation pull-back (11.50..12.00s)
-        const p = clamp((t - 11.5) / 0.5, 0, 1);
-        camX = 0;
-        camY = 0.45;
-        camZ = lerp(isVert ? 8.8 : 8.2, isVert ? 12.2 : 11.4, easeOutCubic(p));
-        lookX = 0;
-        lookY = 0.42;
-        lookZ = 0;
-        fov = isVert ? 56 : 42;
-        gu.uVignette.value = lerp(0.45, 0.82, p);
-        gu.uChromatic.value = p * 0.0015;
-        this.post.bloom.strength = 0.14 + p * 0.08;
+      this.room.update({
+        t,
+        lampPower: lamp,
+        showTableSword: false,
+        showTableObserver: true,
+        observerLit: true,
+        showRedstoneTorch: true,
+        chairSlideBack: stand * 0.85,
+      });
+
+      this.hero.applyPose({
+        x: 0.22,
+        y: lerp(-0.18, 0.0, stand),
+        z: lerp(-0.24, -0.34, stand),
+        rotY: -0.1,
+        bodyX: lerp(0.32, 0.06, stand),
+        headX: lerp(0.18, -0.12, stand),
+        headY: 0.0,
+        leftArmX: lerp(-0.85, -0.22, stand),
+        leftArmZ: 0.24,
+        leftElbow: lerp(-0.95, -0.35, stand),
+        rightArmX: lerp(-0.92, -0.42, stand),
+        rightArmZ: -0.24,
+        rightElbow: lerp(-0.85, -0.45, stand),
+        leftLegX: lerp(-1.2, 0.06, stand),
+        rightLegX: lerp(-1.2, -0.12, stand),
+        leftKnee: lerp(1.25, 0.05, stand),
+        rightKnee: lerp(1.25, 0.05, stand),
+        eyeGlow: 2.2 + (1 - lamp) * 0.9, // eyes burn bright even when lamp dips dark!
+        brow: 0.42,
+        showSword: true,
+        showCape: false,
+      });
+
+      const shk = impactShake(lt, 0.12, 0.35, 0.045, 7);
+      camPos.set(-0.22 + shk.x, lerp(1.22, 1.56, stand) + shk.y, lerp(2.75, 2.42, stand));
+      camLook.set(0.18, lerp(1.55, 1.82, stand), -0.2);
+      camFov = 42 + fovPad;
+      camRoll = shk.roll - 0.04;
+
+      this.post.bloom.threshold = 0.72;
+      this.post.bloom.strength = 0.38;
+      gu.uVignette.value = 0.68;
+      gu.uChromatic.value = 0.0022;
+      (gu.uShadowTint.value as THREE.Color).set('#120907');
+      (gu.uHighlightTint.value as THREE.Color).set('#ffebd2');
+      gu.uTintAmount.value = 0.18;
+    }
+
+    // =========================================================================
+    // SHOT 7 (10.60–11.80s): Pre-Drop — Taiga Silhouette -> PURE BLACKOUT EYES!
+    // =========================================================================
+    else if (t < 11.8) {
+      const lt = t - 10.6;
+      const isBlackout = lt >= 0.56;
+
+      this.room.group.visible = false;
+      this.taiga.group.visible = true;
+      this.hero.root.visible = true;
+      this.scene.background = new THREE.Color(isBlackout ? '#000000' : '#030710');
+      this.scene.fog = isBlackout ? null : this.taigaFog;
+      this.ambientHemi.intensity = 0;
+      this.renderer.toneMappingExposure = 1.08;
+
+      this.taiga.moonLight.intensity = isBlackout ? 0 : 1.9;
+      this.taiga.hemiLight.intensity = isBlackout ? 0 : 0.75;
+      this.taiga.rimLight.intensity = isBlackout ? 0 : 1.65;
+
+      const headX = 0;
+      const headY = 0.5;
+      const headZ = 2.0;
+      this.taiga.blackoutSphere.position.set(headX, headY + 1.55, headZ);
+
+      this.taiga.update({
+        t,
+        moonAzimuth: 0.02,
+        moonElevation: 0.28,
+        moonGlow: isBlackout ? 0 : 1.0,
+        showLantern: false,
+        showBlackout: isBlackout,
+        snowOpacity: isBlackout ? 0 : 0.55,
+      });
+
+      const turn = easeOutCubic(invLerp(0.0, 0.5, lt));
+      const flare = isBlackout ? smoothstep(0.95, 1.18, lt) : 0;
+      this.hero.applyPose({
+        x: headX,
+        y: headY,
+        z: headZ,
+        rotY: 0,
+        bodyX: 0.06,
+        headX: 0.04,
+        headY: isBlackout ? 0 : lerp(0.55, 0.0, turn),
+        eyeGlow: isBlackout ? 1.55 + flare * 1.45 : 1.35,
+        brow: 0.34,
+        showSword: false,
+        showCape: !isBlackout,
+        capeWind: 0.35,
+        capePhase: t * 3.5,
+        eyesOnly: isBlackout,
+      });
+
+      const ep = invLerp(0, 1.2, lt);
+      camPos.set(0, headY + 1.58, lerp(3.95, 3.62, ep));
+      camLook.set(0, headY + 1.56, headZ);
+      camFov = 34 + fovPad;
+
+      if (!isBlackout) {
+        this.camera.fov = camFov;
+        this.camera.aspect = this.width / this.height;
+        this.camera.updateProjectionMatrix();
+        this.camera.position.copy(camPos);
+        this.camera.lookAt(camLook);
+        this.updateMoonGodRays(1.5, '#72aaf0');
+        this.post.setDof(1.65, 0.8, 6.2);
       } else {
-        // Shot 9: Heavy damped shake -> majestic slow push-in (12.00..15.00s)
-        const sk = impactShake(t, 12.0, 0.62, 0.42, 7);
-        const holdP = clamp(dt / 3.0, 0, 1);
-        const driftX = Math.sin(dt * 1.1) * 0.08 * smoothstep(0.4, 1.0, dt);
-        const driftY = Math.cos(dt * 0.85) * 0.05 * smoothstep(0.4, 1.0, dt);
-        camX = driftX + sk.x;
-        camY = 0.36 + driftY + sk.y;
-        camZ = lerp(isVert ? 11.3 : 10.65, isVert ? 10.45 : 9.75, easeOutQuad(holdP));
-        lookX = 0;
-        lookY = isVert ? 0.25 : 0.14;
-        lookZ = 0;
-        roll = sk.roll;
-        fov = isVert ? 56 : 42;
+        this.post.setGodRays(0);
+      }
 
-        const slam = Math.exp(-dt * 7.5);
-        gu.uFlash.value = slam * 0.3;
-        gu.uFlashColor.value.set('#ffefc2');
-        gu.uChromatic.value = slam * 0.003;
-        gu.uVignette.value = lerp(0.32, 0.18, smoothstep(0, 0.7, dt));
-        this.post.bloom.strength = 0.14 + slam * 0.12;
-        gu.uStreak.value = 0.05 + slam * 0.16;
-        gu.uShadowTint.value.set('#1a1018');
-        gu.uHighlightTint.value.set('#fff4d6');
-        gu.uTintAmount.value = 0.1;
+      this.post.bloom.threshold = isBlackout ? 0.6 : 0.78;
+      this.post.bloom.strength = isBlackout ? 0.36 + flare * 0.32 : 0.28;
+      this.post.bloom.radius = 0.48;
+      gu.uVignette.value = isBlackout ? 0.2 : 0.72;
+      gu.uGrain.value = isBlackout ? 0.0 : 0.008;
+      gu.uLift.value = isBlackout ? 0.0 : 0.004;
+      if (flare > 0.75) {
+        gu.uFlash.value = ((flare - 0.75) / 0.25) * 0.22;
+        (gu.uFlashColor.value as THREE.Color).set(THEME_PRESETS[this.config.themeId].accentHex);
       }
     }
 
-    // Apply camera transform & roll
-    this.camera.fov = fov;
+    // =========================================================================
+    // SHOT 8 (11.80–15.00s): Minimalist 3D Voxel "AYRUX" Title Reveal Finale!
+    // =========================================================================
+    else {
+      const lt = t - 11.8;
+      const p = invLerp(0, 3.2, lt);
+      const revealP = invLerp(0.0, 0.72, lt);
+      const tagOp = smoothstep(0.55, 1.25, lt);
+
+      this.room.group.visible = false;
+      this.taiga.group.visible = true;
+      this.hero.root.visible = false;
+      this.scene.background = new THREE.Color('#010308');
+      this.scene.fog = this.taigaFog;
+      this.taigaFog.color.set('#0e2038');
+      this.taigaFog.density = 0.028;
+      this.ambientHemi.intensity = 0;
+      this.renderer.toneMappingExposure = 1.06;
+
+      this.taiga.moonLight.intensity = 2.9;
+      this.taiga.hemiLight.intensity = 0.65;
+      this.taiga.rimLight.intensity = 0.85;
+
+      const titleZ = 2.6;
+      const titleY = 2.75;
+      this.taiga.update({
+        t,
+        moonAzimuth: 0.0, // centered majestic crisp square full moon crowning AYRUX!
+        moonElevation: 0.37,
+        moonGlow: 1.15,
+        showLantern: false,
+        showTitle: true,
+        titleRevealP: revealP,
+        titleOpacity: smoothstep(0.0, 0.16, lt),
+        taglineOpacity: tagOp,
+        titlePos: [0, titleY, titleZ],
+        titleScale: isPortrait ? 0.36 : 0.46,
+        snowOpacity: 0.62,
+      });
+
+      const shk = impactShake(lt, 0.0, 0.42, 0.055, 11);
+      const drift = easeOutCubic(p);
+      camPos.set(shk.x, titleY - 0.12 + shk.y, lerp(8.15, 8.95, drift));
+      camLook.set(0, titleY + 0.35, titleZ);
+      camFov = 42 + fovPad;
+      camRoll = shk.roll;
+
+      this.camera.fov = camFov;
+      this.camera.aspect = this.width / this.height;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.copy(camPos);
+      this.camera.lookAt(camLook);
+
+      // Gentle misty cobalt-blue volumetric god-rays fanning softly behind the crisp 3D AYRUX block letters!
+      this.updateMoonGodRays(1.45, '#4c8ef0');
+      // Softly blur the midnight snowy taiga behind AYRUX while keeping the 3D letters tack-sharp!
+      this.post.setDof(camPos.z - titleZ, 2.2, 6.2);
+
+      // Refined cool-silver drop breath at F354
+      if (lt < 0.28) {
+        gu.uFlash.value = (1 - lt / 0.28) * 0.26;
+        (gu.uFlashColor.value as THREE.Color).set('#dbeafe');
+        gu.uChromatic.value = (1 - lt / 0.28) * 0.0025;
+      }
+      this.post.bloom.threshold = 0.95;
+      this.post.bloom.strength = 0.28;
+      this.post.bloom.radius = 0.52;
+      gu.uVignette.value = 0.56;
+      (gu.uShadowTint.value as THREE.Color).set('#07101f');
+      (gu.uHighlightTint.value as THREE.Color).set('#e6f0ff');
+      gu.uTintAmount.value = 0.14;
+      gu.uContrast.value = 1.07;
+      gu.uSaturation.value = 1.02;
+    }
+
+    this.camera.fov = camFov;
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
-    this.camera.position.set(camX, camY, camZ);
-    this.camera.lookAt(lookX, lookY, lookZ);
-    if (Math.abs(roll) > 1e-5) {
-      this.camera.rotateZ(roll);
+    this.camera.position.copy(camPos);
+    this.camera.lookAt(camLook);
+    if (Math.abs(camRoll) > 1e-5) {
+      this.camera.rotateZ(camRoll);
     }
-    // Keep sky dome centered on camera
-    this.sky.mesh.position.copy(this.camera.position);
-
-    // Global gentle fade-in (F0..F9) and graceful fade-out (F432..F450)
-    const fadeIn = smoothstep(0.0, 0.3, t);
-    const fadeOut = 1.0 - smoothstep(14.35, 14.98, t);
-    gu.uFade.value = fadeIn * fadeOut;
 
     this.post.composer.render();
   }
 
   public dispose(): void {
-    this.disposed = true;
     this.post.dispose();
-    this.logo.dispose();
+    this.room.dispose();
+    this.taiga.dispose();
+    this.hero.dispose();
     this.textures.dispose();
-    this.envTarget.dispose();
     this.renderer.dispose();
   }
 }

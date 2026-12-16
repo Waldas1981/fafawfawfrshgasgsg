@@ -118,8 +118,8 @@ export function ThumbnailView({ channelName, themeId, onRenderSnapshot }: Thumbn
   const handleSelectPreset = (idx: number) => {
     setPresetIdx(idx);
     const p = THUMBNAIL_PRESETS[idx];
-    setHeadline(p.id === 'armor' ? displayName.toUpperCase() : p.headline);
-    setSubPill(p.id === 'cave' || p.id === 'fight' ? displayName.toUpperCase() : p.sub);
+    setHeadline(p.id === 'taiga' || p.id === 'room' || p.id === 'logo' ? displayName.toUpperCase() : p.headline);
+    setSubPill(p.id === 'ridge' ? displayName.toUpperCase() : p.sub);
     setShowText(p.id !== 'logo');
   };
 

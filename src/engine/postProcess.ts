@@ -6,20 +6,31 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 /**
- * Lightweight, razor-clean Mine-imator 2.0 style cinema Depth-of-Field Bokeh pass.
- * Reads the WebGL2 linearised scene depth texture and performs a 12-tap Vogel-disk
- * gather weighted by circle-of-confusion so foreground subjects stay crisp.
+ * Combined zero-feedback-loop Atmosphere + Cinema DOF pass:
+ * 1. Real occlusion-based screen-space volumetric crepuscular god-rays (Complementary / BSL Shaders style):
+ *    reads `readBuffer.depthTexture` (so every 1-pixel alphaTest spruce leaf needle gap & tree trunk
+ *    casts crisp diagonal moonlight shafts straight from the glowing square full moon!).
+ * 2. 12-tap golden-angle Vogel-disk Depth-of-Field bokeh weighted by linearised circle-of-confusion
+ *    with foreground edge-bleed protection.
+ * Combining both into ONE ShaderPass after RenderPass guarantees zero WebGL2 depth-buffer feedback loops
+ * and avoids an extra full-resolution HalfFloat blit.
  */
-const DOF_SHADER = {
+const ATMOSPHERE_SHADER = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     tDepth: { value: null as THREE.Texture | null },
     uResolution: { value: new THREE.Vector2(1280, 720) },
     uNear: { value: 0.1 },
-    uFar: { value: 320.0 },
+    uFar: { value: 260.0 },
     uFocusDist: { value: 5.0 },
     uFocusRange: { value: 3.5 },
     uMaxBlur: { value: 0.0 },
+    uGodRayStrength: { value: 0.0 },
+    uGodRayDensity: { value: 0.94 },
+    uGodRayDecay: { value: 0.964 },
+    uMoonUv: { value: new THREE.Vector2(0.74, 0.86) },
+    uGodRayColor: { value: new THREE.Color('#6ea4e8') },
+    uAspect: { value: 16 / 9 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -37,6 +48,12 @@ const DOF_SHADER = {
     uniform float uFocusDist;
     uniform float uFocusRange;
     uniform float uMaxBlur;
+    uniform float uGodRayStrength;
+    uniform float uGodRayDensity;
+    uniform float uGodRayDecay;
+    uniform vec2 uMoonUv;
+    uniform vec3 uGodRayColor;
+    uniform float uAspect;
     varying vec2 vUv;
 
     float linearizeDepth(float d) {
@@ -50,52 +67,87 @@ const DOF_SHADER = {
       return clamp(excess / max(0.25, uFocusRange * 1.45), 0.0, 1.0);
     }
 
+    // Interleaved gradient noise eliminates radial banding cleanly without grainy flicker
+    float ign(vec2 p) {
+      return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+    }
+
     void main() {
-      vec3 center = texture2D(tDiffuse, vUv).rgb;
-      if (uMaxBlur <= 0.001) {
-        gl_FragColor = vec4(center, 1.0);
-        return;
+      vec3 col = texture2D(tDiffuse, vUv).rgb;
+      float rawDepth = texture2D(tDepth, vUv).r;
+      float cDepth = linearizeDepth(rawDepth);
+
+      // --- 1. Depth-of-Field Bokeh (foreground-guarded 12-tap Vogel disk) ---
+      if (uMaxBlur > 0.001) {
+        float cCoc = computeCoc(cDepth);
+        if (cCoc >= 0.02) {
+          vec2 texel = (uMaxBlur * cCoc) / uResolution;
+          vec3 acc = col;
+          float wSum = 1.0;
+          for (int i = 0; i < 12; i++) {
+            float fi = float(i);
+            float r = sqrt((fi + 0.5) / 12.0);
+            float theta = fi * 2.39996323;
+            vec2 off = vec2(cos(theta), sin(theta)) * r * texel;
+            vec2 suv = clamp(vUv + off, vec2(0.001), vec2(0.999));
+            float sDepth = linearizeDepth(texture2D(tDepth, suv).r);
+            float sCoc = computeCoc(sDepth);
+            float fgGuard = (sDepth < cDepth) ? smoothstep(0.0, 0.35, sCoc) : 1.0;
+            vec3 sCol = texture2D(tDiffuse, suv).rgb;
+            float luma = dot(sCol, vec3(0.2126, 0.7152, 0.0722));
+            float w = (0.35 + 0.65 * sCoc) * fgGuard * (1.0 + smoothstep(0.7, 1.6, luma) * 0.55);
+            acc += sCol * w;
+            wSum += w;
+          }
+          col = acc / max(0.0001, wSum);
+        }
       }
 
-      float cDepth = linearizeDepth(texture2D(tDepth, vUv).r);
-      float cCoc = computeCoc(cDepth);
-      if (cCoc < 0.02) {
-        gl_FragColor = vec4(center, 1.0);
-        return;
+      // --- 2. Occlusion-Based Volumetric Moonlight Crepuscular God-Rays ---
+      if (uGodRayStrength > 0.001) {
+        vec2 delta = (vUv - uMoonUv) * (uGodRayDensity / 52.0);
+        vec2 suv = vUv;
+        float jitter = ign(gl_FragCoord.xy);
+        suv -= delta * jitter;
+
+        float illumDecay = 1.0;
+        float rayAccum = 0.0;
+        for (int i = 0; i < 52; i++) {
+          suv -= delta;
+          // Stop safely if outside viewport
+          float inBounds = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);
+          vec2 cuv = clamp(suv, vec2(0.001), vec2(0.999));
+          float sd = texture2D(tDepth, cuv).r;
+          // Sky & full moon sit at depth ~1.0 (depthWrite: false / far sky dome); spruce trees & leaves occlude!
+          float linS = linearizeDepth(sd);
+          float skyOpen = smoothstep(85.0, 155.0, linS);
+          // Focus ray brightness tightly around the glowing square moon (keeps upper sky rich midnight-black!)
+          vec2 diffM = (cuv - uMoonUv) * vec2(uAspect, 1.0);
+          float dMoon = length(diffM);
+          float moonSource = exp(-dMoon * 5.2) * 1.55 + exp(-dMoon * 2.4) * 0.14;
+          rayAccum += skyOpen * moonSource * illumDecay * inBounds;
+          illumDecay *= uGodRayDecay;
+        }
+        // Soft radial attenuation so shafts fan gracefully down across the misty forest without washing out far corners
+        vec2 diffC = (vUv - uMoonUv) * vec2(uAspect, 1.0);
+        float radialFade = exp(-length(diffC) * 0.72);
+        // Slightly fade rays right on top of the solid moon disc so its crisp white pixels stay sharp
+        float moonCoreGuard = smoothstep(0.03, 0.14, length(diffC));
+        float depthBoost = mix(0.62, 1.15, smoothstep(4.0, 28.0, cDepth));
+        float ray = (rayAccum / 52.0) * uGodRayStrength * radialFade * depthBoost * (0.45 + 0.55 * moonCoreGuard);
+        col += uGodRayColor * ray;
       }
 
-      vec2 texel = (uMaxBlur * cCoc) / uResolution;
-      vec3 acc = center;
-      float wSum = 1.0;
-
-      // 12-tap golden-angle Vogel disk (smooth round bokeh, zero grid banding)
-      for (int i = 0; i < 12; i++) {
-        float fi = float(i);
-        float r = sqrt((fi + 0.5) / 12.0);
-        float theta = fi * 2.39996323;
-        vec2 off = vec2(cos(theta), sin(theta)) * r * texel;
-        vec2 suv = clamp(vUv + off, vec2(0.001), vec2(0.999));
-        float sDepth = linearizeDepth(texture2D(tDepth, suv).r);
-        float sCoc = computeCoc(sDepth);
-        // Prevent sharp foreground edges from bleeding into blurred background
-        float fgGuard = (sDepth < cDepth) ? smoothstep(0.0, 0.35, sCoc) : 1.0;
-        vec3 sCol = texture2D(tDiffuse, suv).rgb;
-        // Subtle bokeh highlight boost (creamy Mine-imator lantern & sun bokeh circles)
-        float luma = dot(sCol, vec3(0.2126, 0.7152, 0.0722));
-        float w = (0.35 + 0.65 * sCoc) * fgGuard * (1.0 + smoothstep(0.75, 1.35, luma) * 0.65);
-        acc += sCol * w;
-        wSum += w;
-      }
-
-      gl_FragColor = vec4(acc / max(0.0001, wSum), 1.0);
+      gl_FragColor = vec4(col, 1.0);
     }
   `,
 };
 
 /**
- * Clean Mine-imator 2.0 final grade: vibrant color lift, silky contrast S-curve,
- * subtle horizontal anamorphic highlight streak on blazing sun/sword peaks,
- * clean soft vignette, and zero dirty film grain.
+ * Moody filmic shader-mod final grade:
+ * preserves deep velvety blacks (no ugly crushed plastic banding), clean split-tone
+ * (warm sepia-charcoal for dark room, icy midnight-slate for snowy taiga),
+ * gentle organic vignette, and optional hairline cinematic micro-dither to prevent 8-bit fog banding.
  */
 const GRADE_SHADER = {
   uniforms: {
@@ -103,18 +155,17 @@ const GRADE_SHADER = {
     uTime: { value: 0 },
     uChromatic: { value: 0 },
     uFlash: { value: 0 },
-    uFlashColor: { value: new THREE.Color('#fff5d6') },
-    uVignette: { value: 0.2 },
-    uGrain: { value: 0.0 },
+    uFlashColor: { value: new THREE.Color('#dbeafe') },
+    uVignette: { value: 0.42 },
+    uGrain: { value: 0.008 },
     uFade: { value: 1.0 },
     uLetterbox: { value: 0.0 },
-    uShadowTint: { value: new THREE.Color('#1a3352') },
-    uHighlightTint: { value: new THREE.Color('#fff3dc') },
-    uTintAmount: { value: 0.1 },
-    uContrast: { value: 1.06 },
-    uSaturation: { value: 1.18 },
-    uStreak: { value: 0.0 },
-    uTexelX: { value: 1 / 1280 },
+    uShadowTint: { value: new THREE.Color('#0c1829') },
+    uHighlightTint: { value: new THREE.Color('#fff5e6') },
+    uTintAmount: { value: 0.12 },
+    uContrast: { value: 1.05 },
+    uSaturation: { value: 1.04 },
+    uLift: { value: 0.004 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -138,8 +189,7 @@ const GRADE_SHADER = {
     uniform float uTintAmount;
     uniform float uContrast;
     uniform float uSaturation;
-    uniform float uStreak;
-    uniform float uTexelX;
+    uniform float uLift;
     varying vec2 vUv;
 
     float hash12(vec2 p) {
@@ -154,7 +204,7 @@ const GRADE_SHADER = {
 
       vec3 col;
       if (uChromatic > 0.0001) {
-        vec2 offset = centered * uChromatic * (0.35 + dist * 1.2);
+        vec2 offset = centered * uChromatic * (0.4 + dist * 1.4);
         col.r = texture2D(tDiffuse, clamp(vUv + offset, 0.0, 1.0)).r;
         col.g = texture2D(tDiffuse, vUv).g;
         col.b = texture2D(tDiffuse, clamp(vUv - offset, 0.0, 1.0)).b;
@@ -162,48 +212,29 @@ const GRADE_SHADER = {
         col = texture2D(tDiffuse, vUv).rgb;
       }
 
-      // Delicate Mine-imator 2.0 horizontal anamorphic lens streak on bright peaks
-      if (uStreak > 0.001) {
-        vec3 st = vec3(0.0);
-        for (int i = 1; i <= 5; i++) {
-          float fi = float(i);
-          float dx = fi * fi * 2.8 * uTexelX;
-          float w = (6.0 - fi) * 0.065;
-          vec3 sL = texture2D(tDiffuse, clamp(vUv - vec2(dx, 0.0), 0.0, 1.0)).rgb;
-          vec3 sR = texture2D(tDiffuse, clamp(vUv + vec2(dx, 0.0), 0.0, 1.0)).rgb;
-          float bL = smoothstep(0.84, 1.0, dot(sL, vec3(0.299, 0.587, 0.114)));
-          float bR = smoothstep(0.84, 1.0, dot(sR, vec3(0.299, 0.587, 0.114)));
-          st += (sL * bL + sR * bR) * w;
-        }
-        col += st * uStreak;
-      }
+      // Subtle filmic shadow lift & smooth contrast curve
+      col = col + vec3(uLift) * (1.0 - col) * (1.0 - col);
+      col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
 
-      // Smooth shadow-preserving contrast (keeps bright Mine-imator airiness!)
-      vec3 lifted = col + vec3(0.012) * (1.0 - col) * (1.0 - col);
-      col = clamp((lifted - 0.5) * uContrast + 0.5, 0.0, 1.0);
-
-      // Gentle shadow/highlight split-tone
+      // Subtle split-tone (warm sepia or cold midnight indigo)
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      vec3 graded = mix(uShadowTint, uHighlightTint, smoothstep(0.18, 0.84, luma));
-      col = mix(col, col * graded * 1.24, uTintAmount);
+      vec3 graded = mix(uShadowTint * 1.9, uHighlightTint, smoothstep(0.12, 0.85, luma));
+      col = mix(col, col * graded, uTintAmount);
 
-      // Vibrance-weighted saturation (makes lush greens, azure skies & aqua diamonds pop without clipping!)
+      // Natural saturation control
       float l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      float maxC = max(col.r, max(col.g, col.b));
-      float minC = min(col.r, min(col.g, col.b));
-      float curSat = maxC - minC;
-      float vibSat = 1.0 + (uSaturation - 1.0) * (1.0 - curSat * 0.35);
-      col = mix(vec3(l2), col, vibSat);
+      col = mix(vec3(l2), col, uSaturation);
 
-      // Impact flash overlay
-      col = mix(col, uFlashColor, clamp(uFlash, 0.0, 0.92));
+      // Flash overlay (e.g. subtle lamp flicker snap or title reveal breath)
+      col = mix(col, uFlashColor, clamp(uFlash, 0.0, 0.85));
 
-      // Clean soft edge vignette
-      float vig = smoothstep(1.02, 0.34, dist * (1.0 + uVignette * 0.78));
-      col *= mix(1.0 - uVignette * 0.65, 1.0, vig);
+      // Velvety dark vignette (matches deep moody corners of image-1 & image-2!)
+      float vig = smoothstep(0.98, 0.24, dist * (1.0 + uVignette * 0.92));
+      col *= mix(1.0 - uVignette * 0.88, 1.0, vig);
 
-      if (uGrain > 0.0005) {
-        float n = hash12(gl_FragCoord.xy + vec2(fract(uTime * 17.3) * 251.0, fract(uTime * 31.7) * 197.0)) - 0.5;
+      // Ultra-fine dithering prevents ugly 8-bit gradient banding in dark volumetric fog!
+      if (uGrain > 0.0001) {
+        float n = hash12(gl_FragCoord.xy + vec2(fract(uTime * 13.7) * 251.0, fract(uTime * 29.3) * 197.0)) - 0.5;
         col += n * uGrain;
       }
 
@@ -218,9 +249,9 @@ const GRADE_SHADER = {
   `,
 };
 
-class DofPass extends ShaderPass {
+class AtmospherePass extends ShaderPass {
   constructor() {
-    super(DOF_SHADER);
+    super(ATMOSPHERE_SHADER);
     this.needsSwap = true;
   }
 
@@ -232,8 +263,9 @@ class DofPass extends ShaderPass {
     maskActive: boolean,
   ): void {
     const dt = readBuffer.depthTexture;
-    if (!dt || (this.uniforms.uMaxBlur.value as number) <= 0.001) {
+    if (!dt) {
       this.uniforms.uMaxBlur.value = 0;
+      this.uniforms.uGodRayStrength.value = 0;
     } else {
       this.uniforms.tDepth.value = dt;
     }
@@ -243,11 +275,11 @@ class DofPass extends ShaderPass {
 
 export interface PostPipeline {
   composer: EffectComposer;
-  dof: ShaderPass;
+  atmosphere: ShaderPass;
   bloom: UnrealBloomPass;
   grade: ShaderPass;
-  depthTexture: THREE.DepthTexture;
   setDof: (focusDist: number, focusRange: number, maxBlur: number, near?: number, far?: number) => void;
+  setGodRays: (strength: number, moonU?: number, moonV?: number, colorHex?: string, near?: number, far?: number) => void;
   setSize: (w: number, h: number) => void;
   dispose: () => void;
 }
@@ -268,14 +300,13 @@ export function createPostPipeline(
     dt.magFilter = THREE.NearestFilter;
     return dt;
   };
-  const depthTexture = makeDepth(width, height);
+  const depthTexture1 = makeDepth(width, height);
   const depthTexture2 = makeDepth(width, height);
 
-  // Give BOTH ping-pong targets independent depthTextures so DOF never hits a WebGL2 feedback loop!
   const rt = new THREE.WebGLRenderTarget(width, height, {
     type: THREE.HalfFloatType,
     depthBuffer: true,
-    depthTexture,
+    depthTexture: depthTexture1,
     samples: 0,
   });
 
@@ -287,49 +318,55 @@ export function createPostPipeline(
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  const dof = new DofPass();
-  dof.uniforms.tDepth.value = depthTexture;
-  dof.uniforms.uResolution.value.set(width, height);
-  composer.addPass(dof);
+  const atmosphere = new AtmospherePass();
+  atmosphere.uniforms.tDepth.value = depthTexture1;
+  atmosphere.uniforms.uResolution.value.set(width, height);
+  atmosphere.uniforms.uAspect.value = width / Math.max(1, height);
+  composer.addPass(atmosphere);
 
-  const outputPass = new OutputPass();
-  composer.addPass(outputPass);
-
-  // Silky selective Mine-imator 2.0 bloom (only bright peaks, never washes out blue sky or gold text!)
+  // Soft silky selective HDR bloom (moon glow, recessed ceiling lamp halo, glowing recessed eyes, lantern!)
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(Math.max(1, Math.floor(width / 2)), Math.max(1, Math.floor(height / 2))),
-    0.16,
-    0.32,
-    0.9,
+    0.28,
+    0.58,
+    0.82,
   );
   composer.addPass(bloom);
 
+  // Tone-map (AgX) + linear->sRGB after HDR bloom so moon/lamp/eyes have silky filmic halation!
+  const outputPass = new OutputPass();
+  composer.addPass(outputPass);
+
   const grade = new ShaderPass(GRADE_SHADER);
-  grade.uniforms.uTexelX.value = 1 / Math.max(1, width);
   composer.addPass(grade);
 
   return {
     composer,
-    dof,
+    atmosphere,
     bloom,
     grade,
-    depthTexture,
-    setDof: (focusDist, focusRange, maxBlur, near = 0.1, far = 320) => {
-      dof.uniforms.uFocusDist.value = focusDist;
-      dof.uniforms.uFocusRange.value = focusRange;
-      dof.uniforms.uMaxBlur.value = maxBlur;
-      dof.uniforms.uNear.value = near;
-      dof.uniforms.uFar.value = far;
-      dof.enabled = maxBlur > 0.001;
+    setDof: (focusDist, focusRange, maxBlur, near = 0.1, far = 260) => {
+      atmosphere.uniforms.uFocusDist.value = focusDist;
+      atmosphere.uniforms.uFocusRange.value = focusRange;
+      atmosphere.uniforms.uMaxBlur.value = maxBlur;
+      atmosphere.uniforms.uNear.value = near;
+      atmosphere.uniforms.uFar.value = far;
+    },
+    setGodRays: (strength, moonU = 0.74, moonV = 0.86, colorHex = '#6ea4e8', near = 0.1, far = 260) => {
+      atmosphere.uniforms.uGodRayStrength.value = strength;
+      (atmosphere.uniforms.uMoonUv.value as THREE.Vector2).set(moonU, moonV);
+      (atmosphere.uniforms.uGodRayColor.value as THREE.Color).set(colorHex);
+      atmosphere.uniforms.uNear.value = near;
+      atmosphere.uniforms.uFar.value = far;
     },
     setSize: (w, h) => {
       composer.setSize(w, h);
-      dof.uniforms.uResolution.value.set(w, h);
+      atmosphere.uniforms.uResolution.value.set(w, h);
+      atmosphere.uniforms.uAspect.value = w / Math.max(1, h);
       bloom.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
-      grade.uniforms.uTexelX.value = 1 / Math.max(1, w);
     },
     dispose: () => {
-      depthTexture.dispose();
+      depthTexture1.dispose();
       depthTexture2.dispose();
       bloom.dispose();
       rt.dispose();

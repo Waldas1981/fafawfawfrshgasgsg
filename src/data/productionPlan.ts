@@ -26,18 +26,18 @@ export interface LightingStageRow {
 
 export const CONCEPT = {
   projectName: 'Ayrux',
-  type: '15-Second Channel Trailer (Extended Cut)',
-  specs: '16:9 (1920×1080) + 9:16 (1080×1920) · 30 FPS (450 frames) · 120 BPM · D Minor',
+  type: '15-Second Channel Trailer — "Midnight" Edition (v4.0.0)',
+  specs: '16:9 (1280×720 / 1920×1080) + 9:16 (1080×1920) · 30 FPS (450 frames) · 100 BPM · D Minor',
   workflow: '£0 · Zero-Download Browser-Only Pipeline (only download the finished video)',
   titles: [
-    { title: 'Welcome to Ayrux — A New Minecraft Era', chars: 38, angle: 'Heroic flagship channel trailer' },
-    { title: 'Ayrux | Official Minecraft Trailer', chars: 34, angle: 'Clean, searchable YouTube standard' },
-    { title: 'Enter Ayrux: Mine. Craft. Conquer.', chars: 34, angle: 'Punchy 3-beat tagline hook' },
+    { title: 'Ayrux | Official Minecraft Intro (Midnight)', chars: 43, angle: 'Moody flagship channel trailer' },
+    { title: 'After Dark — Welcome to Ayrux', chars: 29, angle: 'Clean, mysterious cinematic hook' },
+    { title: 'Ayrux | Enter the Taiga', chars: 23, angle: 'Minimal atmospheric Minecraft feel' },
   ],
   hook:
-    'A blazing sunrise drone sweep reveals a lone hero in diamond armor who dives past cascading floating islands straight into a glowing emerald abyss—smashing, forging, and slashing on the beat before the massive 3D "AYRUX" monolith slams in amid fire and gold.',
+    'Under a single flickering ceiling lamp, a hooded traveler lifts glowing eyes—cutting between a silent dark room and a moonlit snowy spruce forest with volumetric blue god-rays, a glowing redstone trail, and a warm amber lantern before two glowing eyes ignite out of pitch black into the frosted 3D "AYRUX" title reveal.',
   durationNote:
-    'Note on length: YouTube intros attached to normal videos should stay under 5 seconds (logo by second 3). Because you chose a dedicated 15-second Channel Trailer, each of the 7 beats from your prompt gets full cinematic room to breathe, building cleanly to the Bar 7 Beat 1 music drop at 12.00s (F360). Want a quick 3.5-second intro sting later? Trim 11.50s–15.00s in YouTube Studio’s browser editor—no download needed.',
+    'Note on length: Standard YouTube intros should stay under 5 seconds (logo by second 3). Because you chose a dedicated 15-second Channel Trailer, all 8 atmospheric Midnight shots get full room to breathe, cross-cutting between the warm dark room and icy moonlit taiga up to the F354 (11.80s) music drop. Want a punchy 3.2-second intro sting later? Trim 11.40s–15.00s (glowing eyes blackout → AYRUX title) in YouTube Studio—no download needed.',
 };
 
 export const TWELVE_PRINCIPLES: PrincipleItem[] = [
@@ -216,40 +216,40 @@ export const SOUND_CUES: SoundCue[] = [
 
 export const THUMBNAIL_PRESETS = [
   {
-    id: 'armor',
-    label: 'Diamond Armor Sunrise',
-    time: 3.3,
+    id: 'taiga',
+    label: 'Moonlit Taiga (Hero)',
+    time: 3.45,
     headline: 'AYRUX',
-    sub: 'NEW ERA',
-    badgeColor: '#f59e0b',
-    note: 'Best for CTR: expressive face in diamond visor + golden sunrise rim light.',
+    sub: 'MIDNIGHT',
+    badgeColor: '#e11d48',
+    note: 'Snowy spruce clearing, volumetric moonlight god-rays, Ayrux carrying the Observer.',
   },
   {
     id: 'logo',
-    label: 'AYRUX 3D Fire Slam',
+    label: 'AYRUX 3D Moon Reveal',
     time: 13.05,
-    headline: 'NEW ERA',
-    sub: '2026 TRAILER',
-    badgeColor: '#ef4444',
-    note: 'Clean flagship branding with roaring fire & golden 3D voxel letters.',
-  },
-  {
-    id: 'cave',
-    label: 'Emerald Cave Reveal',
-    time: 7.75,
-    headline: "I'M HERE",
-    sub: 'AYRUX',
-    badgeColor: '#10b981',
-    note: 'High-contrast neon emerald glow behind diamond armor.',
-  },
-  {
-    id: 'fight',
-    label: 'Sword Slash Action',
-    time: 11.03,
-    headline: 'NO MERCY',
-    sub: 'AYRUX',
+    headline: 'AYRUX',
+    sub: 'AFTER DARK',
     badgeColor: '#38bdf8',
-    note: 'Explosive teal-vs-orange battle slash frame with glowing Creeper.',
+    note: 'Clean flagship branding: frosted 3D voxel AYRUX beneath the square full moon.',
+  },
+  {
+    id: 'room',
+    label: 'The Dark Room',
+    time: 1.45,
+    headline: 'AYRUX',
+    sub: 'I AM HERE',
+    badgeColor: '#f59e0b',
+    note: 'Minimalist warm recessed ceiling lamp cone over Ayrux at the spruce table.',
+  },
+  {
+    id: 'ridge',
+    label: 'Lantern Ridge',
+    time: 8.05,
+    headline: 'AWAKE',
+    sub: 'AYRUX',
+    badgeColor: '#fb923c',
+    note: 'Warm amber Minecraft lantern vs icy-blue moonlit pine forest & Iron Sword.',
   },
 ] as const;
 

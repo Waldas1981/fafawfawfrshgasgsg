@@ -1,20 +1,19 @@
 # Ayrux — Production-Ready Minecraft Channel Trailer Plan
 
-> **Zero-Download Workflow (`v3.0.0` — Mine-imator 2.0-Style Edition):** You do **not** need to download Mine-imator, Blender, Cinema 4D, After Effects, CapCut, fonts, or audio packs. The brand-new **`v3.0.0`** remake has **already been rendered at native `1280×720` @ `30 FPS` (450 frames)** with a faithful **Mine-imator 2.0 `Extreme`-style** WebGL2 pipeline (smooth-bend articulated limbs, golden-trimmed 1.20+ diamond armor, 3D hair bangs, real planar mirror reflections, depth-of-field bokeh, vibrant azure-to-gold sky, square Minecraft sun, selective bloom, and zero path-tracing noise) — just download the finished `.mp4` video and `1280×720` thumbnail straight from **GitHub Releases** (`release/Ayrux_Channel_Trailer_720p_30fps.mp4`). Because the exact same engine powers the live browser studio, you can also preview, customize, and export at up to `1440p` / `60 FPS` anytime. *(Previous `v2.0.0` Blender Cycles scripts stay available in `scripts/blender/` and on the `v2.0.0` release tag.)*
+> **Zero-Download Workflow (`v4.0.0` — "Midnight" Edition):** You do **not** need to download Blender, Mine-imator, Cinema 4D, After Effects, CapCut, fonts, or audio packs. The brand-new **`v4.0.0` "Midnight"** intro is a completely different **15.00-second** moody Minecraft intro (replacing the prior sunrise/valley version) rendered at native **`1280×720` @ `30 FPS` (450 frames)** — featuring a dark minimal room with a single recessed square ceiling lamp, a moonlit snowy spruce taiga with feathery alpha-cutout leaves & thin `1/8`-block snow layers, real occlusion-based volumetric cobalt-blue god-rays, Vogel-disk depth-of-field bokeh, a hooded smooth-bend hero carrying an Observer block & Iron Sword, glowing recessed eyes, a glowing redstone trail, a pitch-black eyes-only blackout, and the frosted 3D **`AYRUX`** title reveal beneath the square full moon. Just download the finished `.mp4` video and `1280×720` thumbnail straight from **GitHub Releases** (`release/Ayrux_Channel_Trailer_720p_30fps.mp4`).
 
 | Field | Locked Setting |
 |---|---|
-| **Channel / Project Name** | **Ayrux** (rendered as chunky 3D beveled **`AYRUX`** voxel block letters; editable) |
-| **Type** | 15-second YouTube Channel Trailer |
-| **Platform & Format** | YouTube **16:9 (1920×1080)** primary + Shorts/TikTok **9:16 (1080×1920)** vertical toggle |
+| **Channel / Project Name** | **Ayrux** (rendered as frosted-silver 3D beveled **`AYRUX`** voxel block letters; editable) |
+| **Type** | 15-second YouTube Channel Trailer — **"Midnight" Edition** |
+| **Platform & Format** | YouTube **16:9 (1280×720 / 1920×1080)** primary + Shorts/TikTok **9:16 (1080×1920)** vertical toggle |
 | **Duration** | **15.00 seconds** exact |
 | **FPS** | **30 FPS** YouTube-smooth (**450 frames**, `F000`–`F449`) — 24 & 60 FPS also selectable |
-| **Character** | Hero skin in gleaming **Diamond Armor** (open visor, expressive brows/blinks), articulated gold-trimmed cape, 3D Diamond Sword & Pickaxe (4 built-in skins + optional drag-and-drop 64×64 skin PNG) |
-| **Other Mobs** | Iconic **Creeper** (with white-hot swelling fuse pulse) + lunging **Zombie** |
-| **Locations** | Sunrise Valley & River → Floating Islands Archipelago → Glowing Emerald Cathedral Cave → Forge Crafting Alcove → Torchlit Basalt/Lava Bridge → Obsidian-Gold Finale Arena |
-| **Style** | Cinematic Stylized Minecraft (crisp `NearestFilter` 16×16 pixel textures + BSL/Complementary-style shaders, bloom, god-rays, PBR diamond/gold reflections) |
-| **Mood & Music** | **Epic Orchestral** (original D Minor, **120 BPM**, 1 beat = 0.50s = 15 frames, 100% copyright-safe) |
-| **Text & Logo** | **`AYRUX`** — custom 3-layer extruded 3D voxel block font (obsidian depth, gold bevel, textured front slab) + optional tagline `CRAFT · EXPLORE · CONQUER` |
+| **Character** | Banded dark-indigo hooded traveler (`MidnightHeroRig`, exact `1.875`-block height, 10-seg smooth-bend limbs & dark matte cape, dark gloved hands, glowing recessed crimson-magenta eyes, Observer block & 3D Iron Sword; 4 built-in skins + drag-and-drop 64×64 skin PNG) |
+| **Locations** | **The Dark Room** (matte dark interior, recessed warm square ceiling lamp, spruce trapdoor table, chair, Redstone Torch) ↔ **Moonlit Snowy Taiga** (33 tiered vanilla spruce trees, `1/8`-block snow, ferns, cobblestone ridge, swinging amber Lantern, redstone trail, square full moon) |
+| **Style** | Authentic Moody Minecraft (`THREE.NearestFilter` muted Jappa `16×16` textures, `AgXToneMapping`, 52-tap IGN volumetric god-rays, 12-tap Vogel-disk DOF, selective bloom) |
+| **Mood & Music** | **Dark Atmospheric Cinematic** (original D Minor, **100 BPM**, drop at `11.80s` / `F354`, 100% copyright-safe, `-14.0 LUFS` / `-1.0 dBTP`) |
+| **Text & Logo** | **`AYRUX`** — 3-layer extruded 3D voxel block font (obsidian depth, subtle crimson rim-bevel, frosted-silver flush front slab) + tracked `— A MINECRAFT CHANNEL —` tagline |
 | **Software Required** | **None — Browser Only** (only download the final video) |
 | **Budget** | **£0** |
 
@@ -23,102 +22,84 @@
 ## 1. CONCEPT
 
 ### 3 Title Ideas (all under 50 characters)
-1. **Welcome to Ayrux — A New Minecraft Era** *(38 chars)* — Flagship heroic trailer title.
-2. **Ayrux | Official Minecraft Trailer** *(34 chars)* — Clean, timeless, searchable channel header.
-3. **Enter Ayrux: Mine. Craft. Conquer.** *(34 chars)* — Punchy rhythm mirroring the 3-flash montage.
+1. **Ayrux | Official Minecraft Intro (Midnight)** *(43 chars)* — Moody flagship channel intro title.
+2. **After Dark — Welcome to Ayrux** *(29 chars)* — Clean, mysterious cinematic hook.
+3. **Ayrux | Enter the Taiga** *(23 chars)* — Minimal atmospheric Minecraft title.
 
 ### 1-Sentence Scroll-Stopping Hook
-> A blazing sunrise drone sweep reveals a lone hero in diamond armor who dives past cascading floating islands straight into a glowing emerald abyss—smashing, forging, and slashing on the beat before the massive 3D **"AYRUX"** monolith slams in amid fire and gold.
+> Under a single flickering ceiling lamp, a hooded traveler lifts glowing eyes—cutting between a silent dark room and a moonlit snowy spruce forest with volumetric blue god-rays, a glowing redstone trail, and a warm amber lantern before two glowing eyes ignite out of pitch black into the frosted 3D **"AYRUX"** title reveal.
 
 ### Note on 5s Intro vs. 15s Trailer Rule
-Standard intros pasted onto every normal upload should stay **under 5 seconds** (logo landed by second 3) or viewers skip. Because you selected a **15-second Channel Trailer**, every single beat in your brief gets full cinematic room to breathe, building to the monumental Bar 7 Beat 1 drop at **12.00s (`F360`)**.  
-*Tip:* If you ever want a standalone **3.5-second intro sting** for regular uploads, trim **`00:11.50 → 00:15.00`** directly inside YouTube Studio's built-in browser editor (still zero downloads!).
+Standard intros pasted onto every normal upload should stay **under 5 seconds** (logo landed by second 3) or viewers skip. Because you selected a **15-second Channel Trailer**, all 8 atmospheric shots get full room to breathe, cross-cutting between the warm dark room and icy moonlit taiga up to the **`11.80s` (`F354`)** drop.  
+*Tip:* If you ever want a standalone **3.2-second intro sting** for regular uploads, trim **`00:11.40 → 00:15.00`** (glowing eyes blackout → `AYRUX` title) directly inside YouTube Studio's built-in browser editor (zero downloads!).
 
 ---
 
-## 2. STORYBOARD (Shot-by-Shot · 450 Frames @ 30 FPS · 120 BPM)
+## 2. STORYBOARD (8 Shots · 450 Frames @ 30 FPS · 100 BPM)
 
-### Shot 1 — Sunrise Valley Drone Sweep
-- **Duration:** `2.50s` | **`75 frames`** (`F000–F075` | `00:00.00–00:02.50` | Beats 1–5)
-- **Camera Shot Type:** Extreme Wide → Wide (Establishing), `24mm` (54° vFOV)
-- **Camera Movement:** Sweeping FPV drone fly-through curving along the shimmering river with a gentle `-3°` bank and slow crane-up toward the cliff overlook.
-- **Character Pose / Action:** Ayrux stands tall as a crisp dark silhouette on the jutting grass-and-stone cliff; cape ripples softly in the sunrise breeze; diamond sword held low at rest.
-- **Facial Expression:** Backlit silhouette (eyes withheld to build mystery).
-- **Lighting:** Warm amber sunrise key (`#ffcf91`) + blazing `11°` backlight (`#ffaa44`) between twin peaks, cool lavender zenith fill (`#9ab8f5`), warm apricot horizon haze, 4 soft volumetric god-ray shafts, drifting golden pollen motes.
-- **Transition Out:** Match-cut push straight onto the hero on Beat 6 (`F075`).
+### Shot 1 — The Dark Room
+- **Duration:** `2.40s` | **`72 frames`** (`F000–F072` | `00:00.00–00:02.40`)
+- **Stage:** `room` (`darkRoomStage.ts`)
+- **Camera:** Static-to-slow push-in (`51°` vFOV), recessed diamond-angled square warm ceiling lamp framed cleanly at the top, Ayrux seated slightly right of center, subtle warm spruce plank floor strip at the bottom.
+- **Pose / Action:** Ayrux sits hunched behind the spruce trapdoor + stripped-spruce-fence table with dark gloved smooth-bend arms resting on the wood beside an upright Iron Sword; subtle breathing while recessed eyes warm from `0.18 → 1.33` (`F016–F032`).
+- **Lighting:** Single recessed warm-white ceiling lamp panel (`#fff8eb`), tight `SpotLight`, soft Fresnel volumetric cone (`pow 3.4`), 90 drifting dust motes, faint redstone bounce on the table.
+- **Transition Out:** Hard rhythmic smash cut into the freezing taiga at `F072`.
 
-### Shot 2 — Sunlight Hits Diamond Armor
-- **Duration:** `2.00s` | **`60 frames`** (`F075–F135` | `00:02.50–00:04.50` | Beats 6–9)
-- **Camera Shot Type:** Medium Close-Up (Low-Angle Hero), `42mm` (38° vFOV)
-- **Camera Movement:** Smooth `38°` orbit arcing from front-right to front-center combined with a slow vertical push-in from the chestplate to the helmet visor.
-- **Character Pose / Action:** Subtle idle breathing. At **`F096`** the rising sun crests behind Ayrux's shoulder, firing a bright specular star-glint across the diamond chestplate. Brief blink at **`F088`**, anticipation dip at **`F105`**, crisp 8-frame head turn at **`F112`**, right hand tightens and raises the sword hilt.
-- **Facial Expression:** Calm distant gaze → confident, determined angled eyebrows locking in at `F112`.
-- **Lighting:** Blazing amber rim light (`#ffba52`, intensity 4.6) carving a bright gold outline along the diamond armor, high PMREM metallic environment reflections, soft warm front-fill for face clarity.
-- **Transition Out:** Dynamic whip-tilt swoop over the cliff edge on Beat 10 (`F135`).
+### Shot 2 — Moonlit Taiga
+- **Duration:** `2.60s` | **`78 frames`** (`F072–F150` | `00:02.40–00:05.00`)
+- **Stage:** `taiga` (`snowTaigaStage.ts`)
+- **Camera:** Low wide-angle dolly (`48°` vFOV) gliding gently left across the icy snow clearing framed by dark-sage foreground ferns and towering vanilla spruce overhangs.
+- **Pose / Action:** Ayrux strides steadily right-to-left across the lower-right shadowed snow carrying a vanilla **Observer** block (grumpy stone face angled toward camera, subtle moonlight bounce) as dappled spruce shadows & snowflakes drift past.
+- **Lighting:** Crisp pure-white square full moon blazing upper-right against a deep pitch-black zenith sky, 52-tap IGN occlusion-based volumetric cobalt-blue god-rays (`#4c8ef0`) slicing through alpha-cutout spruce needles, cool moonlight key (`3.85`) with thin `1/8`-block snow caps.
+- **Transition Out:** Hard cut back to the dark room at `F150`.
 
-### Shot 3 — Floating Islands Dive
-- **Duration:** `2.00s` | **`60 frames`** (`F135–F195` | `00:04.50–00:06.50` | Beats 10–13)
-- **Camera Shot Type:** Wide FPV Aerial / Drone Dive, `20mm` (64° → 76° vFOV)
-- **Camera Movement:** High-speed banked FPV dive (`-13° → +11°` roll), weaving between two towering waterfall-draped floating islands before plunging vertically into a gaping emerald chasm.
-- **Character Pose / Action:** Ayrux crouches on the launch spire (`F135`), launches off the edge (`F140`), stretches into an aerodynamic head-first dive, cape snapping straight upward behind the shoulders past cascading waterfalls and rushing wind spores.
-- **Facial Expression:** Focused forward lean, brows braced against the wind.
-- **Lighting:** Crisp morning blue/gold sky above transitioning smoothly into vivid luminous emerald up-lighting (`#18ff98`) rising from the cavern mouth far below.
-- **Transition Out:** High-speed plunge flash-cut through cavern mist into emerald radiance on Beat 14 (`F195`).
+### Shot 3 — The Gaze
+- **Duration:** `2.00s` | **`60 frames`** (`F150–F210` | `00:05.00–00:07.00`)
+- **Stage:** `room`
+- **Camera:** Tight slow creep-in (`36°` vFOV) with silky 12-tap Vogel-disk shallow depth of field locking razor-sharp onto Ayrux's eyes.
+- **Pose / Action:** Ayrux slowly raises their hunched head, performs a crisp blink, lowers their brows, and locks glowing crimson-magenta eyes straight into the lens; Observer & glowing Redstone Torch flank the bottom foreground corners.
+- **Lighting:** Warm overhead lamp cone + flickering crimson Redstone Torch edge bounce against pitch-black room walls.
+- **Transition Out:** Hard cut to the lantern ridge at `F210`.
 
-### Shot 4 — Glowing Emerald Cave Reveal
-- **Duration:** `2.00s` | **`60 frames`** (`F195–F255` | `00:06.50–00:08.50` | Beats 14–17)
-- **Camera Shot Type:** Wide Drone Fly-Through → Medium, `26mm` (50° vFOV)
-- **Camera Movement:** Sweeping curved cathedral glide decelerating smoothly (`easeOutCubic`) toward the central mossy pedestal, punctuated by damped camera shake on landing (`F210`).
-- **Character Pose / Action:** Ayrux drops from the skylight and lands in a heavy three-point superhero crouch (**`F210`**), blasting a ring of 24 dust cubes outward. Cape settles late (**`F222`**). Smoothly rises (`F222–F242`), glances across the glowing emerald crystal spires, and draws the 3D diamond pickaxe.
-- **Facial Expression:** Brief wide-eyed awe on land-hold → resolved brows as the pickaxe comes out.
-- **Lighting:** Moody dark-slate cavern ambient, 3 cyan-emerald skylight shafts, vivid glowing emerald ore & crystal spires (selective `emissiveMap` bloom) reflecting off the dark underground pool.
-- **Transition Out:** Hard rhythmic smash cut on Beat 18 (`F255`).
+### Shot 4 — Lantern Ridge
+- **Duration:** `2.20s` | **`66 frames`** (`F210–F276` | `00:07.00–00:09.20`)
+- **Stage:** `taiga`
+- **Camera:** Sweeping unobstructed arc (`48°` vFOV) from the open clearing framing the entire swinging warm amber Minecraft Lantern in the foreground against Ayrux on the elevated snowy cobblestone ridge.
+- **Pose / Action:** Ayrux steps onto the snowy outcrop holding the vanilla **Iron Sword** low, glancing over their shoulder as their dark matte smooth-bend cape ripples in the freezing wind.
+- **Lighting:** Warm-vs-cool contrast: golden swinging Lantern `PointLight` (`9.5`) spilling warm amber onto snow, cobblestone & spruce bark against deep icy-blue moonlit pines & moonlight rim.
+- **Transition Out:** Hard cut to snow boot impact at `F276`.
 
-### Shot 5 — Quick Flash 1: MINING
-- **Duration:** `1.00s` | **`30 frames`** (`F255–F285` | `00:08.50–00:09.50` | Beats 18–19)
-- **Camera Shot Type:** Tight Low-Angle Medium, `35mm` (44° vFOV)
-- **Camera Movement:** Snappy push-in + sharp damped impact shake + subtle 3-frame hit-stop velocity dip at `F270–F273`.
-- **Character Pose / Action:** Strong overhead anticipation coil (`F255–F264`), twisting torso back with the diamond pickaxe raised high, then slamming straight down on **Beat 19 (`F270`)**. Animated crack overlays flash (`F265–F269`); on `F270` the glowing Emerald Ore shatters into 30 tumbling mini-voxel cubes and 14 spinning XP orbs!
-- **Facial Expression:** Fierce clenched determination locked onto the ore block.
-- **Lighting:** Strong emerald ore rim glow across visor & pickaxe, cool cyan side key, brief bright mint-white impact flash on `F270`.
-- **Transition Out:** Hard rhythmic cut on Beat 20 (`F285`).
+### Shot 5 — Redstone Trail
+- **Duration:** `0.70s` | **`21 frames`** (`F276–F297` | `00:09.20–00:09.90`)
+- **Stage:** `taiga`
+- **Camera:** Low aggressive boot-level angle (`42°` vFOV) with sharp damped impact shake.
+- **Pose / Action:** Ayrux's boot slams down into snow (`+0.18s`), kicking up 22 tumbling `0.06` voxel snow cubes as a 10-tile crimson redstone dust trail pulses & ignites into the clearing.
+- **Lighting:** Deep moonlit shadow pierced by travelling crimson redstone glow across the snow surface.
+- **Transition Out:** Staccato cut at `F297`.
 
-### Shot 6 — Quick Flash 2: CRAFTING
-- **Duration:** `1.00s` | **`30 frames`** (`F285–F315` | `00:09.50–00:10.50` | Beats 20–21)
-- **Camera Shot Type:** Close-Up / Angled Over-Table, `40mm` (42° vFOV)
-- **Camera Movement:** Fast snap-push over the 3×3 crafting table, popping upward cleanly when the sword erupts at `F300`.
-- **Character Pose / Action:** Two glowing 3D diamonds and an oak stick drop onto the crafting grid (`F286–F296`), converge at `F299`, and on **Beat 21 (`F300`)** erupt into a spinning **Enchanted 3D Diamond Sword** framed by 64 swirling cyan-and-gold enchant sparkles. Ayrux leans in and reaches up to snatch the hilt.
-- **Facial Expression:** Focused concentration lit from below by the forging glow.
-- **Lighting:** Warm flickering amber furnace & hanging lantern key vs. cool emerald cave rim light, crowned by a bright cyan-white enchant burst at `F300`.
-- **Transition Out:** Fast rhythmic whip-cut on Beat 22 (`F315`).
+### Shot 6 — Lamp Flicker
+- **Duration:** `0.70s` | **`21 frames`** (`F297–F318` | `00:09.90–00:10.60`)
+- **Stage:** `room`
+- **Camera:** Rapid low tilt-up (`38°` vFOV) from across the table behind the Observer, upright Iron Sword & Redstone Torch with tight micro-shake.
+- **Pose / Action:** Ayrux abruptly rises from the chair as the overhead ceiling lamp stutters electrically.
+- **Lighting:** High-contrast lamp flicker bursts alternating warm overhead flash and dark crimson torch shadows.
+- **Transition Out:** Hard snap cut to backlit silhouette at `F318`.
 
-### Shot 7 — Quick Flash 3: FIGHTING
-- **Duration:** `1.00s` | **`30 frames`** (`F315–F345` | `00:10.50–00:11.50` | Beats 22–23)
-- **Camera Shot Type:** Dynamic Medium-Wide (Dutch Tilt `-7°`), `28mm` (50° → 62° vFOV)
-- **Camera Movement:** Aggressive low-angle sweep, heavy shake on `F330`, and accelerating whip-push past the glowing blade into the dark void.
-- **Character Pose / Action:** Ayrux coils into a deep combat stance (`F315–F325`) facing a hissing, white-swelling **Creeper** and a lunging **Zombie**. On **Beat 23 (`F330`)**, Ayrux unleashes an explosive diagonal sword slash carving a glowing `165°` cyan-gold 3D crescent arc, blasting the Creeper backward in a shower of 96 blazing sparks and a shockwave ring.
-- **Facial Expression:** Fierce battle glare, steeply angled brows, dramatically shadowed visor.
-- **Lighting:** Fiery molten lava under-glow (`#ff5a18`) vs. icy cyan slash & electric emerald backlight (classic high-contrast teal-and-orange separation).
-- **Transition Out:** Blazing whip-push velocity cut into darkness on Beat 24 (`F345`).
+### Shot 7 — Eyes in the Dark
+- **Duration:** `1.20s` | **`36 frames`** (`F318–F354` | `00:10.60–00:11.80`)
+- **Stage:** `taiga` (`eyesOnly` blackout at `lt >= 0.56` / `F335`)
+- **Camera:** Tight centered symmetrical push-in (`34°` vFOV).
+- **Pose / Action:** Backlit silhouette of Ayrux framed against the glowing moonlit taiga (`F318–F334`), snapping cleanly at `11.16s` into `blackoutSphere` + `eyesOnly` mode: true pitch-black void with only two crisp glowing crimson-magenta eyes flaring steadily toward the drop (`F335–F353`).
+- **Lighting:** Moon rim silhouette → pure `#000000` void with controlled selective eye bloom (zero grain, zero wash).
+- **Transition Out:** Explosive drop reveal at **`11.80s` (`F354`)**.
 
-### Shot 8 — Pre-Drop Tension & Suction
-- **Duration:** `0.50s` | **`15 frames`** (`F345–F360` | `00:11.50–00:12.00` | Beat 24)
-- **Camera Shot Type:** Wide Centered Symmetrical, `32mm` (42° vFOV)
-- **Camera Movement:** Rapid anticipation pull-back compressing visual energy dead-center.
-- **Character Pose / Action:** No character. All 280 glowing embers reverse-suck violently inward toward a bright white-gold singularity at dead center (`F345–F358`), followed by a crisp **1-frame blackout beat at `F359`**.
-- **Facial Expression:** N/A (pure graphic anticipation).
-- **Lighting:** Dark obsidian-volcanic void pinching down tightly with heavy vignette and rising golden bloom.
-- **Transition Out:** Explosive smash-reveal on **Bar 7 Beat 1 (`F360`)**.
-
-### Shot 9 — "AYRUX" 3D Block Logo Slam & Golden Finale
-- **Duration:** `3.00s` | **`90 frames`** (`F360–F450` | `00:12.00–00:15.00` | Beats 25–30)
-- **Camera Shot Type:** Wide Centered Hero Reveal, `34mm` (42° vFOV in 16:9 / 56° in 9:16)
-- **Camera Movement:** Heavy damped multi-axis camera shake (`F360–F378`), settling into a majestic slow push-in (`10.65 → 9.75` units) with subtle micro-float.
-- **Character Pose / Action:** Towering 3D extruded Minecraft block letters **`AYRUX`** rocket in from `+Z = 11.5` and slam dead-center on **`F360`** (tight ~0.7-frame stagger outward from center `R`), squashing and bouncing into a crisp settled lockup by `F374`. Optional crossed 3D diamond swords crest behind the word. Dual golden shockwaves, 280 fire/ember particles, 72 billowing blocky dust clouds, and 64 tumbling gold/obsidian voxel chips erupt outward. Tagline (`CRAFT · EXPLORE · CONQUER`) fades up at `F373–F391`. Diagonal metallic sheen sweeps across all 5 letters at `F388–F418`.
-- **Facial Expression:** Bold graphic iconographic lockup.
-- **Lighting:** 12 rotating golden volumetric sunburst rays, blazing golden aura, warm top-left specular key, roaring amber fire under-bounce reflecting off the glossy dark obsidian floor, graceful vignette & fade-to-black tail (`F432–F450`).
-- **Transition Out:** Smooth exponential fade to black at `F450` (`00:15.00`).
-
+### Shot 8 — AYRUX Reveal
+- **Duration:** `3.20s` | **`96 frames`** (`F354–F450` | `00:11.80–00:15.00`)
+- **Stage:** `taiga`
+- **Camera:** Centered hero reveal (`42°` vFOV 16:9 / padded 9:16), crisp damped drop shake decaying into a slow majestic pull-back (`8.15 → 8.95`) with shallow DOF softly blurring the snowy pines behind razor-sharp 3D typography.
+- **Pose / Action:** On **`F354`**, seamless frosted-silver 3D extruded voxel **`AYRUX`** letters (obsidian extrusion + whisper-thin crimson rim-bevel, flush `1.005` front slab) emerge dead-center beneath the centered square full moon; crisp tracked `— A MINECRAFT CHANNEL —` tagline (`alphaTest: 0.18, depthWrite: true`) fades up cleanly below.
+- **Lighting:** Centered square full moon + soft cobalt-blue volumetric god-rays fanning through the bokeh spruce valley, subtle cool-silver drop flash, gentle drifting snow, clean fade to black **`14.00–14.96s` (`F420–F449`)**.
+- **Transition Out:** Smooth fade to black at `F450` (`00:15.00`).
 ---
 
 ## 3. ANIMATION DIRECTION (The 12 Principles of Animation)

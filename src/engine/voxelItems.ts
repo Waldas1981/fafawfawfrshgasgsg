@@ -174,6 +174,36 @@ const ITEM_PALETTE: Record<string, { color: string; emissive?: boolean }> = {
   p: { color: '#0d4e5a' },
 };
 
+const IRON_SWORD_PALETTE: Record<string, { color: string; emissive?: boolean }> = {
+  d: { color: '#383d45' },
+  D: { color: '#5c636e' },
+  C: { color: '#9aa2ad' },
+  H: { color: '#cbd2db' },
+  W: { color: '#eef2f6' },
+  g: { color: '#2b2f36' },
+  G: { color: '#6b727d' },
+  w: { color: '#382210' },
+  b: { color: '#6b4524' },
+  P: { color: '#8d96a1' },
+  p: { color: '#30343b' },
+};
+
+/** Authentic vanilla Minecraft Iron Sword (sleek muted brushed steel, zero neon glow) */
+export function createIronSword(scale = 1): THREE.Group {
+  return buildVoxelMesh(
+    SWORD_GRID,
+    IRON_SWORD_PALETTE,
+    0.068 * scale,
+    0.056 * scale,
+    3,
+    3,
+    0.58,
+    0.34,
+    '#000000',
+    0.0,
+  );
+}
+
 export function createDiamondSword(scale = 1, enchanted = true): THREE.Group {
   return buildVoxelMesh(
     SWORD_GRID,

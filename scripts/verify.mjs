@@ -37,12 +37,12 @@ console.log('Running Ayrux Trailer Studio verification suite...\n');
   const ends = [...src.matchAll(/endSec:\s*([\d.]+)/g)].map((m) => Number(m[1]));
   const sFrames = [...src.matchAll(/startFrame:\s*(\d+)/g)].map((m) => Number(m[1]));
   const eFrames = [...src.matchAll(/endFrame:\s*(\d+)/g)].map((m) => Number(m[1]));
-  assert.equal(starts.length, 9, 'Expected 9 shots');
+  assert.equal(starts.length, 8, 'Expected 8 shots');
   assert.equal(starts[0], 0);
   assert.equal(ends[ends.length - 1], 15);
   assert.equal(sFrames[0], 0);
   assert.equal(eFrames[eFrames.length - 1], 450);
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 8; i++) {
     assert.ok(ends[i] > starts[i], `Shot ${i + 1} duration > 0`);
     assert.equal(Math.round(starts[i] * 30), sFrames[i], `Shot ${i + 1} startFrame matches startSec*30`);
     assert.equal(Math.round(ends[i] * 30), eFrames[i], `Shot ${i + 1} endFrame matches endSec*30`);
@@ -50,7 +50,7 @@ console.log('Running Ayrux Trailer Studio verification suite...\n');
       assert.equal(starts[i], ends[i - 1], `Shot ${i + 1} contiguous with Shot ${i}`);
     }
   }
-  console.log('  [PASS] 9 storyboard shots cover 0.00s–15.00s (F0–F450) with zero gaps');
+  console.log('  [PASS] 8 storyboard shots cover 0.00s–15.00s (F0–F450) with zero gaps');
 }
 
 // 3. Verify all voxelFont.ts glyphs are rectangular 7-row matrices covering AYRUX + A-Z + 0-9
@@ -105,54 +105,19 @@ console.log('Running Ayrux Trailer Studio verification suite...\n');
   console.log('  [PASS] All 4 3D voxel item matrices (sword, pickaxe, diamond, stick) verified');
 }
 
-// 5. Verify Valley heightfield cliff platform & Shot 1-2 camera clearance
+// 5. Verify v4.0.0 Midnight stage files & hero rig exist with clean exports
 {
-  const getValleyHeight = (x, z) => {
-    const riverX = Math.sin(z * 0.085) * 4.5 + Math.cos(z * 0.035) * 1.5;
-    const distRiver = Math.abs(x - riverX);
-    const wall = Math.pow(Math.max(0, (distRiver - 4.0) / 14.5), 1.85) * 18.0;
-    const peakL = 17.5 * Math.exp(-((x + 17) ** 2 + (z + 28) ** 2) / 120);
-    const peakR = 16.0 * Math.exp(-((x - 19) ** 2 + (z + 26) ** 2) / 125);
-    const saddleDip = -4.0 * Math.exp(-((x + 1) ** 2) / 55) * (z < -6 ? 1 : 0);
-    const hills =
-      Math.sin(x * 0.14) * Math.cos(z * 0.13) * 1.8 +
-      Math.sin(x * 0.29 + z * 0.21) * 0.85;
-    let h = 2.0 + wall + peakL + peakR + saddleDip + hills;
-    if (distRiver < 4.2) {
-      const t = distRiver / 4.2;
-      h = 0.6 + t * t * (h - 0.6);
-    }
-    const cliffDist = Math.sqrt((x / 3.1) ** 2 + ((z - 2) / 3.4) ** 2);
-    if (cliffDist < 1.0) return 9;
-    else if (cliffDist < 1.55) {
-      const blend = (cliffDist - 1.0) / 0.55;
-      h = Math.max(h, 9 - blend * 7.5);
-    }
-    const spineDist = Math.sqrt(((x + 4.8) / 3.5) ** 2 + ((z - 0.5) / 3.0) ** 2);
-    if (spineDist < 1.0) h = Math.max(h, 7.2);
-    const corrDist = Math.sqrt(((x - 5) / 9) ** 2 + ((z - 22) / 14) ** 2);
-    if (corrDist < 1.0) h = Math.min(h, 4.5 + corrDist * 3.0);
-    return Math.round(Math.max(0, Math.min(28, h)));
-  };
-  assert.equal(getValleyHeight(0, 2), 9, 'Hero cliff block top center must be y=9 (surface 9.5)');
-  const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
-  const lerp = (a, b, t) => a + (b - a) * t;
-  let minClearance = Infinity;
-  for (let i = 0; i <= 75; i++) {
-    const p = i / 75;
-    const ep = easeInOutCubic(p);
-    const cx = lerp(9.5, 1.8, ep) + Math.sin(p * Math.PI) * 2.8;
-    const cy = lerp(8.4, 11.4, easeOutCubic(p)) + Math.sin(p * Math.PI * 1.1) * 1.1;
-    const cz = lerp(31.0, 11.2, ep);
-    const gh = getValleyHeight(Math.round(cx), Math.round(cz)) + 0.5;
-    minClearance = Math.min(minClearance, cy - gh);
-    assert.ok(cy > gh + 1.0, `Shot 1 camera at F${i} (${cx.toFixed(1)},${cy.toFixed(1)},${cz.toFixed(1)}) too close to terrain ${gh}`);
-  }
-  console.log(`  [PASS] Valley hero cliff & Shot 1 drone clearance verified (min = ${minClearance.toFixed(2)} blocks)`);
+  const roomSrc = read('src/engine/stages/darkRoomStage.ts');
+  const taigaSrc = read('src/engine/stages/snowTaigaStage.ts');
+  const rigSrc = read('src/engine/midnightRig.ts');
+  assert.ok(roomSrc.includes('export function createDarkRoomStage'), 'darkRoomStage missing createDarkRoomStage');
+  assert.ok(taigaSrc.includes('export function createSnowTaigaStage'), 'snowTaigaStage missing createSnowTaigaStage');
+  assert.ok(rigSrc.includes('export class MidnightHeroRig'), 'midnightRig missing MidnightHeroRig');
+  assert.ok(rigSrc.includes('eyesOnly'), 'midnightRig missing Shot 7 blackout eyesOnly mode');
+  console.log('  [PASS] Midnight v4.0.0 stages (darkRoomStage, snowTaigaStage) & MidnightHeroRig verified');
 }
 
-// 6. Verify right-hand sword orientation in characterRig.ts points forward (+Z)
+// 6. Verify right-hand sword orientation in midnightRig.ts points forward (+Z)
 {
   const tip = new THREE.Vector3(1, 1, 0).normalize();
   const euler = new THREE.Euler(0, -Math.PI / 2, -Math.PI * 0.16, 'XYZ');
@@ -165,11 +130,10 @@ console.log('Running Ayrux Trailer Studio verification suite...\n');
 // 7. Verify all GLSL shaders have matching uniforms & zero unbalanced braces
 {
   const shaderFiles = [
-    'src/engine/skyAndRays.ts',
     'src/engine/postProcess.ts',
     'src/engine/voxelFont.ts',
-    'src/engine/stages/fightStage.ts',
-    'src/engine/stages/logoStage.ts',
+    'src/engine/stages/darkRoomStage.ts',
+    'src/engine/stages/snowTaigaStage.ts',
   ];
   let shaderCount = 0;
   for (const f of shaderFiles) {
@@ -207,7 +171,7 @@ console.log('Running Ayrux Trailer Studio verification suite...\n');
 
 // 9. Verify NearestFilter pixel-art rule & PRODUCTION_PLAN.md 10 sections + <50 char titles
 {
-  const texSrc = read('src/engine/textures.ts');
+  const texSrc = read('src/engine/midnightTextures.ts');
   assert.ok(texSrc.includes('THREE.NearestFilter'));
   assert.ok(texSrc.includes('generateMipmaps = false'));
 
@@ -219,9 +183,9 @@ console.log('Running Ayrux Trailer Studio verification suite...\n');
   assert.ok(planMd.includes('-14.0 LUFS'));
 
   const titles = [
-    'Welcome to Ayrux — A New Minecraft Era',
-    'Ayrux | Official Minecraft Trailer',
-    'Enter Ayrux: Mine. Craft. Conquer.',
+    'Ayrux | Official Minecraft Intro (Midnight)',
+    'After Dark — Welcome to Ayrux',
+    'Ayrux | Enter the Taiga',
   ];
   for (const t of titles) {
     assert.ok(t.length < 50, `Title "${t}" is ${t.length} chars (must be < 50)`);
