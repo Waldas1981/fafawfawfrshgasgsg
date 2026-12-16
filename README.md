@@ -6,7 +6,11 @@ Everything—3D voxel scenes, pixel-art textures, articulated character & mob ri
 
 ## What's Included
 
-1. **Live 3D Trailer Studio (`src/`)**
+1. **Pre-Rendered `v2.0.0` Blender 4.5 Cycles Release (`release/` & `scripts/blender/`)**
+   - **`release/Ayrux_Channel_Trailer_720p_24fps.mp4`** — Brand-new **JudeLow / Mine-imator 2.0-inspired** remake path-traced in **Blender 4.5.9 LTS Cycles** (`AgX - Punchy`, physical **Nishita** sunrise sky, **Intel OpenImageDenoise**, per-shot **Mist** aerial haze, Compositor **Fog Glow**, ray-traced water & wet deepslate floor reflections, shallow camera **DOF**, 87 copyright-safe Jappa-style `16×16` PBR textures at `Closest` filtering, bendy-limb 2-layer SMP `HeroRig` with 3D hair bangs, 5-segment cape, enchanted diamond armor, and Mojang-style molten-gold `AYRUX` 3D block letters) muxed with the `-14 LUFS` epic orchestral score & SFX.
+   - **`release/Ayrux_Thumbnail_1280x720.png`** — Native `1280×720` (`24` Cycles samples) hero channel thumbnail.
+   - **`scripts/blender/`** — Optional reproducible Python scripts (`gen_textures.py`, `mc_kit.py`, `render_ayrux_v2.py`) if you ever want to re-render at 1080p/4K locally in free Blender (not required — only download the finished video!).
+2. **Live 3D Trailer Studio (`src/`)**
    - **9 beat-synced shots (15.00s):**
      1. *Sunrise Valley Drone Sweep* (`0.00–2.50s` / `F000–F075`)
      2. *Sunlight Hits Diamond Armor* (`2.50–4.50s` / `F075–F135`)

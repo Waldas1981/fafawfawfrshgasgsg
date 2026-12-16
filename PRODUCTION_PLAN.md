@@ -1,6 +1,6 @@
 # Ayrux — Production-Ready Minecraft Channel Trailer Plan
 
-> **Zero-Download Workflow:** You do **not** need to download Blender, Mine-imator, Cinema 4D, After Effects, CapCut, fonts, or audio packs. Everything described below is already built and running live in the **Ayrux 3D Channel Trailer Studio** in this repository—preview it, customize your name/colors/skin, and click **Download Video** to save the finished file with epic audio straight to your device.
+> **Zero-Download Workflow (`v2.0.0` — JudeLow / Blender Cycles Edition):** You do **not** need to download Blender, Mine-imator, Cinema 4D, After Effects, CapCut, fonts, or audio packs. The brand-new **`v2.0.0`** cinematic remake has **already been path-traced for you in Blender 4.5.9 LTS Cycles (`AgX` + Nishita Physical Sky + Intel OpenImageDenoise)** — just download the finished `.mp4` video and `1280×720` thumbnail straight from the **GitHub Releases** page (`release/Ayrux_Channel_Trailer_720p_24fps.mp4`). You can also preview or customize a real-time WebGL version anytime in the live browser studio.
 
 | Field | Locked Setting |
 |---|---|
@@ -161,8 +161,13 @@ All assets are generated procedurally inside the browser—**nothing to install 
 | **Basalt Fight** | 7 | Lava `#ff5a18` (75pt) + Front `#ffba80` | Teal/orange `#4affb8` / `#802408` | Emerald `#28ffa8` (3.0) + 120pt slash flash | Volcanic fog (`0.044`), rising embers |
 | **Obsidian Finale** | 8–9 | Hero `#fff3d4` (2.4) + Specular sweep | Gold `#ffd28a` / `#2b1104` + PMREM | Gold `#ff9e2c` (3.2) + Fire under-glow (97pt) | 12 rotating sunburst rays, glossy floor bounce |
 
-- **Render Engine:** Real-time WebGL2 PBR (`ACESFilmicToneMapping`, `2048×2048` `PCFSoftShadowMap`, `PMREMGenerator` + `RoomEnvironment` metallic reflections, `HalfFloatType` HDR `EffectComposer` + `UnrealBloomPass` threshold `0.86` + custom grade shader).
-- **Why no dropped frames (PNG-sequence safety without 450 downloads):** Traditional 3D apps render a PNG sequence so dropped frames/crashes don't ruin a video. Our browser exporter steps **frame-by-frame deterministically** (`renderAtTime(frame / fps)`) into WebCodecs before muxing directly into one clean video file—giving you PNG-sequence smoothness while only downloading **one** file! *(If you ever recreate this offline in Blender later: render Cycles 64–128 samples with OpenImageDenoise ON to a 16-bit PNG sequence, sRGB/AgX, and assemble in DaVinci Resolve.)*
+- **Pre-Rendered `v2.0.0` Engine (Blender 4.5.9 LTS Cycles — Included in Releases):**
+  - **Engine & Samples:** Cycles CPU path tracing (`AgX - Punchy` color management, Intel **OpenImageDenoise** `RGB_ALBEDO_NORMAL`, adaptive sampling `threshold 0.09`, `6` samples per animation frame at `854×480` -> crisp Lanczos-upscaled `1280×720` `24 fps` [360 frames]; `24` samples native `1280×720` for the thumbnail).
+  - **World & Atmosphere:** Physical **Nishita** sunrise sky (`sun_elevation 9.5°–24°`, `sun_disc ON`, `air 1.65`, `dust 2.0`, `ozone 1.85`) with below-horizon azure-to-emerald gradient on Shot 3, per-shot quadratic **Mist** aerial haze, Compositor **Fog Glow** glare, real **ray-traced water & wet deepslate floor reflections**, and shallow camera **Depth of Field** (`f/2.2–2.8`) on close-ups.
+  - **Textures & Rig (JudeLow / Mine-imator 2.0 style):** 87 cohesive, copyright-safe Jappa-style `16×16` PBR textures set strictly to **`Closest` (`NearestFilter`)**, Fancy alpha-cutout leaves & flora, modern 2-layer SMP skin with 3D outer hair bangs, **bendy elbows/knees/torso**, 5-segment continuous-UV cape, sleek diamond armor with soft diagonal iridescent enchant glint, and smooth tapered 3D combat slash crescent (`scripts/blender/`).
+  - **Eevee vs. Cycles:** Cycles was chosen over EEVEE for the finished `v2.0.0` release so you get true multi-bounce sky GI, soft sun penumbra shadows, dappled leaf shadows, and crisp mirror-soft reflections with zero screen-space artifacts.
+  - **Why PNG/Frame Sequence & Transparent Background Note:** Offline renders write frame-by-frame (`frame_0000.jpg..0359.jpg`) before FFmpeg 2-pass VBR muxing so crashes or hiccups never corrupt an encode. If you later re-render **Shot 9 (`AYRUX` logo)** to drop over gameplay footage in `scripts/blender/render_ayrux_v2.py`, set `scene.render.film_transparent = True`, hide the floor/mountains/sky, and export **PNG `RGBA` (16-bit)** (or ProRes 4444) so the logo slams in cleanly with a transparent background.
+- **Interactive Browser Studio Engine (Optional Live Preview):** Real-time WebGL2 PBR (`ACESFilmicToneMapping`, `2048×2048` `PCFSoftShadowMap`, `PMREMGenerator`, `EffectComposer` + `UnrealBloomPass`) with deterministic frame-by-frame WebCodecs MP4/WebM export.
 
 ---
 
@@ -210,7 +215,8 @@ The entire **15.00s D-minor 120 BPM** epic orchestral score (multi-voice strings
 
 | Setting | YouTube Horizontal (16:9) | Shorts / TikTok Vertical (9:16) |
 |---|---|---|
-| **Filename** | `Ayrux_Trailer_16x9_1080p_30fps.mp4` | `Ayrux_Trailer_9x16_1080x1920_30fps.mp4` |
+| **Pre-Rendered `v2.0.0` MP4** | `Ayrux_Channel_Trailer_720p_24fps.mp4` (`1280×720`, `24 fps` [360 frames], H.264 High@L4.1 `yuv420p` 2-pass VBR `6.5 Mbps`, `+faststart`, AAC-LC `192 kbps` `48 kHz`, `-14 LUFS`) | Trim or export `9:16` directly in browser studio |
+| **Filename (Studio)** | `Ayrux_Trailer_16x9_1080p_30fps.mp4` | `Ayrux_Trailer_9x16_1080x1920_30fps.mp4` |
 | **Resolution** | `1920×1080` *(or `2560×1440` for YouTube VP9 sharpness)* | `1080×1920` |
 | **FPS** | `30 fps` *(24 & 60 fps also supported)* | `30 fps` |
 | **Video Codec** | H.264 (`avc1` High Profile, `fastStart: in-memory`) | H.264 (`avc1` High Profile, `fastStart: in-memory`) |
@@ -247,4 +253,4 @@ The entire **15.00s D-minor 120 BPM** epic orchestral score (multi-voice strings
 ### Pro Upgrade — Optional Later Polish
 - **Use Your Real Skin & 1440p Sharpness:** Load your own `64×64` Minecraft skin PNG from NameMC and export at **`1440p Sharp` (2560×1440)** so YouTube automatically serves its cleaner VP9/AV1 compression stream even to 1080p viewers.
 - **Browser-Only Cutdown (Still Zero Downloads):** Upload the 15s trailer to **YouTube Studio Editor** or **CapCut Web** to slice `00:11.50–00:15.00` as a punchy 3.5-second intro sting for everyday videos.
-- **Optional Future Desktop Upgrade (Only if you ever decide to install software on a PC):** Rebuild the exact same 9-shot plan in **Blender** (free) + **MCprep** + **Ice Cube Rig** + **Mineways** (exporting your own SMP world), render as a **PNG sequence** in Cycles (64–128 samples, OpenImageDenoise ON), and grade/mix in **DaVinci Resolve** (free).
+- **Optional Future Desktop Upgrade (Scripts Already Included in `scripts/blender/`):** If you ever install free **Blender 4.5+**, **Mine-imator 2.0**, or the **BBS Mod** (the exact tools behind JudeLow's cutscenes) on a PC with a GPU, run `scripts/blender/render_ayrux_v2.py` directly at `1920×1080` or `4K` (`64–128` Cycles samples, `60 fps`), or export your own SMP world with **Mineways** + **MCprep** + **Ice Cube Rig** and finish in free **DaVinci Resolve**.
