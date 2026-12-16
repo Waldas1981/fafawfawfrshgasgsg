@@ -31,10 +31,16 @@ const SKY_FRAG = /* glsl */ `
       col = mix(uHorizon, uGround, smoothstep(0.0, -0.45, h));
     }
     float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
-    float haloWide = pow(sunDot, 6.0) * 0.22 * uSunPower;
-    float haloTight = pow(sunDot, 42.0) * 0.55 * uSunPower;
-    float horizonGlow = pow(sunDot, 2.5) * exp(-abs(h) * 7.5) * 0.24 * uSunPower;
+    float haloWide = pow(sunDot, 5.0) * 0.24 * uSunPower;
+    float haloTight = pow(sunDot, 38.0) * 0.52 * uSunPower;
+    float horizonGlow = pow(sunDot, 2.2) * exp(-abs(h) * 6.5) * 0.28 * uSunPower;
     col += uSunColor * (haloWide + haloTight + horizonGlow);
+    // Crisp tiny square Minecraft pixel stars in darker twilight upper sky
+    float skyDark = smoothstep(0.32, 0.05, dot(col, vec3(0.3, 0.5, 0.2)));
+    vec2 starUv = floor(vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) * 78.0);
+    float starHash = fract(sin(dot(starUv, vec2(127.1, 311.7))) * 43758.5453);
+    float star = step(0.994, starHash) * smoothstep(0.14, 0.48, h) * skyDark;
+    col += vec3(0.95, 0.97, 1.0) * star * 0.85;
     gl_FragColor = vec4(col, 1.0);
   }
 `;

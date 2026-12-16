@@ -127,34 +127,35 @@ export function buildVoxelWord(
   const cleaned = (rawText || 'AYRUX').trim().slice(0, 14) || 'AYRUX';
   const chars = Array.from(cleaned);
   const unit = 0.26;
-  const gap = 0.34;
+  const gap = 0.44; // slightly wider spacing so AYRUX is razor-sharp even on tiny phone screens
   const rows = 7;
 
   const root = new THREE.Group();
   const faceTex = createLogoFaceTexture(theme);
 
+  // Heavy dark obsidian-bronze extrusion & iconic Minecraft-logo black border outline
   const sideMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(theme.logoSide),
-    metalness: 0.72,
-    roughness: 0.36,
-    emissive: new THREE.Color(theme.logoEmissive),
-    emissiveIntensity: 0.12,
+    color: new THREE.Color('#1a141f'),
+    metalness: 0.45,
+    roughness: 0.58,
+    emissive: new THREE.Color('#09060d'),
+    emissiveIntensity: 0.08,
   });
 
   const bevelMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(theme.logoBevel),
-    metalness: 0.85,
-    roughness: 0.18,
+    metalness: 0.58,
+    roughness: 0.28,
     emissive: new THREE.Color(theme.logoEmissive),
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.26,
   });
 
   const frontMat = new THREE.MeshStandardMaterial({
     map: faceTex,
-    metalness: 0.62,
-    roughness: 0.24,
+    metalness: 0.42,
+    roughness: 0.34,
     emissive: new THREE.Color(theme.logoEmissive),
-    emissiveIntensity: 0.26,
+    emissiveIntensity: 0.16,
   });
 
   const sheenUniforms = {
@@ -213,18 +214,18 @@ export function buildVoxelWord(
         const x = (gx - spec.cols / 2 + 0.5) * unit;
         const y = (rows - 1 - gy - rows / 2 + 0.5) * unit;
 
-        // Deep heavy extruded obsidian-bronze body
-        const bGeo = new THREE.BoxGeometry(unit * 1.05, unit * 1.05, unit * 3.1);
-        bGeo.translate(x, y, -unit * 1.52);
+        // Bold dark Minecraft-logo extruded obsidian frame (slightly oversized for crisp dark silhouette rim!)
+        const bGeo = new THREE.BoxGeometry(unit * 1.18, unit * 1.18, unit * 3.6);
+        bGeo.translate(x, y, -unit * 1.72);
         backGeos.push(bGeo);
 
-        // Bright golden beveled collar
-        const vGeo = new THREE.BoxGeometry(unit * 1.01, unit * 1.01, unit * 0.42);
+        // Bright golden beveled inner collar
+        const vGeo = new THREE.BoxGeometry(unit * 1.0, unit * 1.0, unit * 0.44);
         vGeo.translate(x, y, unit * 0.16);
         bevelGeos.push(vGeo);
 
-        // Hero textured front face slab
-        const fGeo = new THREE.BoxGeometry(unit * 0.88, unit * 0.88, unit * 0.18);
+        // Hero textured chiseled-gold front face slab
+        const fGeo = new THREE.BoxGeometry(unit * 0.86, unit * 0.86, unit * 0.18);
         remapBoxUVs(fGeo, gx, gy, spec.cols, rows);
         fGeo.translate(x, y, unit * 0.41);
         frontGeos.push(fGeo);

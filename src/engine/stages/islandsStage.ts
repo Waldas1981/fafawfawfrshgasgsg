@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { clamp, mulberry32 } from '../../data/timeline';
 import { createGodRayMaterial, createSquareSun, type GodRayMaterial } from '../skyAndRays';
 import type { BlockTexturePack } from '../textures';
-import { addOakTree, createGrassBlockMaterials, createLogMaterials, VoxelBucket } from './voxelHelpers';
+import {
+  createBlockPalette,
+  createMinecraftCloudClusters,
+  createMinecraftLantern,
+  CrossSpriteBucket,
+  VoxelWorld,
+} from './voxelHelpers';
 
 export interface IslandsStage {
   group: THREE.Group;
@@ -19,276 +25,224 @@ interface IslandSpec {
   trees: number;
   waterfall?: boolean;
   emeraldRim?: boolean;
+  lantern?: boolean;
   seed: number;
 }
 
 export function createIslandsStage(textures: BlockTexturePack): IslandsStage {
   const group = new THREE.Group();
-  const unitGeo = new THREE.BoxGeometry(1, 1, 1);
+  const palette = createBlockPalette(textures);
+  const world = new VoxelWorld();
 
-  const grassB = new VoxelBucket();
-  const dirtB = new VoxelBucket();
-  const stoneB = new VoxelBucket();
-  const emeraldOreB = new VoxelBucket();
-  const logB = new VoxelBucket();
-  const leafB = new VoxelBucket();
-  const vineB = new VoxelBucket();
+  const grassB = new CrossSpriteBucket();
+  const poppyB = new CrossSpriteBucket();
+  const vineB = new CrossSpriteBucket();
+  const berryB = new CrossSpriteBucket();
 
   const specs: IslandSpec[] = [
-    // Launch island spire at top-center
     { x: 0, y: 17, z: 12, rx: 3.4, rz: 3.6, depth: 7, trees: 1, seed: 11 },
-    // Flanking foreground islands threading the dive corridor
-    { x: -10.5, y: 12, z: 1, rx: 4.8, rz: 4.5, depth: 11, trees: 2, waterfall: true, seed: 12 },
-    { x: 10.5, y: 10, z: -2, rx: 4.5, rz: 4.8, depth: 10, trees: 2, waterfall: true, seed: 13 },
-    // Mid-dive emerald-tinged islands
-    { x: -8.5, y: 2, z: -11, rx: 3.8, rz: 4.0, depth: 9, trees: 1, emeraldRim: true, seed: 14 },
-    { x: 9.0, y: -1, z: -12, rx: 4.2, rz: 3.8, depth: 9, trees: 1, emeraldRim: true, seed: 15 },
-    // Distant majestic backdrop islands
+    { x: -10, y: 12, z: 1, rx: 4.8, rz: 4.5, depth: 11, trees: 2, waterfall: true, lantern: true, seed: 12 },
+    { x: 10, y: 10, z: -2, rx: 4.5, rz: 4.8, depth: 10, trees: 2, waterfall: true, lantern: true, seed: 13 },
+    { x: -8, y: 2, z: -11, rx: 3.8, rz: 4.0, depth: 9, trees: 1, emeraldRim: true, seed: 14 },
+    { x: 9, y: -1, z: -12, rx: 4.2, rz: 3.8, depth: 9, trees: 1, emeraldRim: true, seed: 15 },
     { x: -20, y: 18, z: -16, rx: 5.5, rz: 5.0, depth: 12, trees: 2, seed: 16 },
     { x: 21, y: 16, z: -20, rx: 6.0, rz: 5.2, depth: 13, trees: 2, seed: 17 },
     { x: -2, y: 15, z: -30, rx: 5.2, rz: 4.5, depth: 10, trees: 2, seed: 18 },
     { x: 16, y: 5, z: -26, rx: 3.5, rz: 3.5, depth: 8, trees: 1, emeraldRim: true, seed: 19 },
   ];
 
-  const wfTex = textures.water.clone();
-  wfTex.repeat.set(1.5, 14);
-  wfTex.needsUpdate = true;
-  const wfMat = new THREE.MeshStandardMaterial({
-    map: wfTex,
-    color: '#78e6ff',
-    emissive: '#22d3ee',
-    emissiveIntensity: 0.35,
+  const fallTex = textures.water.clone();
+  fallTex.needsUpdate = true;
+  fallTex.repeat.set(1.2, 10);
+  const fallMat = new THREE.MeshStandardMaterial({
+    map: fallTex,
+    color: '#6ee3ff',
+    roughness: 0.2,
     transparent: true,
-    opacity: 0.78,
-    roughness: 0.18,
+    opacity: 0.82,
+    emissive: new THREE.Color('#1ea0cf'),
+    emissiveIntensity: 0.25,
   });
 
   for (const sp of specs) {
-    const r = mulberry32(sp.seed * 97);
-    const maxR = Math.ceil(Math.max(sp.rx, sp.rz));
-    for (let dx = -maxR; dx <= maxR; dx++) {
-      for (let dz = -maxR; dz <= maxR; dz++) {
-        const nd = Math.sqrt((dx / sp.rx) ** 2 + (dz / sp.rz) ** 2);
-        const jitter = (r() - 0.5) * 0.24;
-        if (nd + jitter > 1.0) continue;
-
-        const colDepth = Math.max(1, Math.round((1 - nd * nd) * sp.depth + (r() - 0.35) * 2.4));
-        const topY = sp.y;
-        grassB.add(sp.x + dx, topY, sp.z + dz);
-
-        for (let k = 1; k <= colDepth; k++) {
-          const y = topY - k;
-          // Only keep exposed rim & underside tip for light instance count
-          const isBottom = k === colDepth;
-          const isRim = nd > 0.52 || k <= 2;
-          if (!isBottom && !isRim) continue;
-          if (k === 1) {
-            dirtB.add(sp.x + dx, y, sp.z + dz);
-          } else if (sp.emeraldRim && r() < 0.14) {
-            emeraldOreB.add(sp.x + dx, y, sp.z + dz);
-          } else {
-            stoneB.add(sp.x + dx, y, sp.z + dz);
-          }
+    const rand = mulberry32(sp.seed * 97);
+    const ixMax = Math.ceil(sp.rx);
+    const izMax = Math.ceil(sp.rz);
+    for (let dx = -ixMax; dx <= ixMax; dx++) {
+      for (let dz = -izMax; dz <= izMax; dz++) {
+        const d = Math.hypot(dx / sp.rx, dz / sp.rz);
+        if (d > 1.02) continue;
+        const wx = Math.round(sp.x + dx);
+        const wz = Math.round(sp.z + dz);
+        const colDepth = Math.max(1, Math.round(Math.pow(1 - d * d, 0.72) * sp.depth + (rand() - 0.5) * 2.2));
+        for (let dy = 0; dy >= -colDepth; dy--) {
+          const wy = sp.y + dy;
+          if (dy === 0) world.set(wx, wy, wz, 'grass');
+          else if (dy >= -2) world.set(wx, wy, wz, 'dirt');
+          else if (sp.emeraldRim && rand() < 0.14) world.set(wx, wy, wz, 'emerald_ore');
+          else world.set(wx, wy, wz, rand() < 0.2 ? 'mossy_cobble' : 'stone');
         }
-
-        // Hanging vines around outer edge
-        if (nd > 0.72 && r() < 0.22) {
-          const vLen = 2 + Math.floor(r() * 4);
+        // Flora on island tops
+        if (d < 0.82 && Math.hypot(wx, wz - 10.6) > 1.8) {
+          const r = rand();
+          if (r < 0.22) grassB.add(wx, sp.y + 0.5, wz, 0.85, 0.8);
+          else if (r < 0.3) poppyB.add(wx, sp.y + 0.5, wz, 0.78, 0.78);
+        }
+        // Hanging vines & warm glow berries beneath island rim
+        if (d > 0.72 && rand() < 0.26) {
+          const vLen = 2 + Math.floor(rand() * 4);
+          const isBerry = sp.emeraldRim || rand() < 0.28;
           for (let v = 1; v <= vLen; v++) {
-            vineB.add(sp.x + dx + (dx > 0 ? 0.55 : -0.55), topY - v, sp.z + dz, 0.12, 1, 0.9);
+            (isBerry ? berryB : vineB).add(wx, sp.y - colDepth - v - 0.5, wz, 0.85, 1.0);
           }
         }
       }
     }
 
-    // Add trees on top (back-left on launch island so hero dive path stays 100% open)
+    // Authentic alpha-cutout Oak trees on island tops (keep launch island front ledge clear!)
     for (let ti = 0; ti < sp.trees; ti++) {
-      if (sp.seed === 11) {
-        addOakTree(logB, leafB, sp.x - 2, sp.y + 1, sp.z + 2, 4);
-      } else {
-        const ang = ti * 2.4 + sp.seed;
-        const dist = 1.5;
-        const tx = Math.round(sp.x + Math.cos(ang) * dist);
-        const tz = Math.round(sp.z + Math.sin(ang) * dist);
-        addOakTree(logB, leafB, tx, sp.y + 1, tz, 4 + Math.floor(r() * 2));
-      }
+      const tx = sp.x === 0 && sp.z === 12 ? -1 : Math.round(sp.x + (rand() - 0.5) * sp.rx * 0.9);
+      const tz = sp.x === 0 && sp.z === 12 ? 14 : Math.round(sp.z + (rand() - 0.5) * sp.rz * 0.9);
+      world.addOakTree(tx, sp.y + 1, tz, sp.seed * 100 + ti * 19, rand() > 0.75);
     }
 
     if (sp.waterfall) {
-      const side = sp.x < 0 ? sp.rx * 0.78 : -sp.rx * 0.78;
-      const wf = new THREE.Mesh(new THREE.BoxGeometry(1.7, 24, 1.1), wfMat);
-      wf.position.set(sp.x + side, sp.y - 12, sp.z + 1.2);
+      const side = sp.x < 0 ? sp.rx - 0.6 : -sp.rx + 0.6;
+      const wf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 26, 1.2), fallMat);
+      wf.position.set(sp.x + side, sp.y - 12.5, sp.z);
       group.add(wf);
     }
-  }
 
-  // Colossal glowing emerald cavern mouth far below (y = -18, z = -19)
-  const chasmGeo = new THREE.CircleGeometry(48, 36);
-  const chasmMat = new THREE.MeshBasicMaterial({
-    color: '#031610',
-    side: THREE.DoubleSide,
-  });
-  const chasmFloor = new THREE.Mesh(chasmGeo, chasmMat);
-  chasmFloor.rotation.x = -Math.PI / 2;
-  chasmFloor.position.set(0, -24, -19);
-  group.add(chasmFloor);
-
-  // Dark craggy mossy chasm rim ring
-  const rimBucket = new VoxelBucket();
-  const rRand = mulberry32(512);
-  for (let i = 0; i < 42; i++) {
-    const a = (i / 42) * Math.PI * 2;
-    const rad = 11.5 + rRand() * 5.5;
-    const bx = Math.round(Math.cos(a) * rad);
-    const bz = Math.round(-19 + Math.sin(a) * rad);
-    const bh = 3 + Math.floor(rRand() * 5);
-    for (let y = 0; y < bh; y++) {
-      rimBucket.add(bx, -23 + y, bz, 2.2, 1.4, 2.2);
+    if (sp.lantern) {
+      const side = sp.x < 0 ? sp.rx - 1.2 : -sp.rx + 1.2;
+      const lan = createMinecraftLantern(textures, 2.2, false);
+      lan.position.set(sp.x + side, sp.y - 3.6, sp.z + 1.5);
+      group.add(lan);
     }
   }
-  const darkRim = rimBucket.build(
-    unitGeo,
-    new THREE.MeshStandardMaterial({ map: textures.deepslate, roughness: 0.92 }),
-    false,
-    true,
-  );
-  if (darkRim) group.add(darkRim);
 
-  // Luminous emerald beacon glow sprite inside cavern chasm
-  const chasmGlow = new THREE.Sprite(
+  // Deep jagged VOXEL emerald ravine crater below (replaces harsh smooth CircleGeometry disc!)
+  const rRav = mulberry32(4141);
+  for (let x = -18; x <= 18; x++) {
+    for (let z = -34; z <= 0; z++) {
+      const d = Math.hypot(x / 13.5, (z + 18) / 13.5);
+      if (d < 0.56 || d > 1.38) continue;
+      const rimH = -26 + Math.round(Math.pow((d - 0.56) / 0.82, 1.3) * 10 + (rRav() - 0.5) * 2.5);
+      for (let y = rimH - 2; y <= rimH; y++) {
+        const blk =
+          y === rimH && rRav() < 0.35
+            ? 'mossy_cobble'
+            : rRav() < 0.14
+              ? 'emerald_ore'
+              : 'deepslate';
+        world.set(x, y, z, blk);
+      }
+      // Blocky glowing emerald fangs lining the chasm mouth
+      if (d >= 0.56 && d < 0.72 && rRav() < 0.08) {
+        const sh = 2 + Math.floor(rRav() * 3);
+        for (let s = 1; s <= sh; s++) world.set(x, rimH + s, z, 'emerald_block');
+      }
+    }
+  }
+
+  group.add(world.build(palette, true, true));
+
+  const floraMat = (map: THREE.Texture) =>
+    new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.92 });
+  const berryMat = new THREE.MeshStandardMaterial({
+    map: textures.glowBerries,
+    emissive: new THREE.Color('#fbbf24'),
+    emissiveMap: textures.glowBerriesEmissive,
+    emissiveIntensity: 1.4,
+    alphaTest: 0.4,
+    side: THREE.DoubleSide,
+  });
+  for (const m of [
+    grassB.build(floraMat(textures.shortGrass)),
+    poppyB.build(floraMat(textures.poppy)),
+    vineB.build(floraMat(textures.vine)),
+    berryB.build(berryMat),
+  ]) {
+    if (m) group.add(m);
+  }
+
+  // Soft misty emerald cavern glow deep inside the voxel ravine (no sharp circular edge!)
+  const abyssGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: textures.glowSprite,
-      color: new THREE.Color(0.2, 1.35, 0.82),
+      color: '#18ff98',
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.62,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }),
   );
-  chasmGlow.position.set(0, -18, -19);
-  chasmGlow.scale.set(24, 24, 1);
-  group.add(chasmGlow);
+  abyssGlow.position.set(0, -27, -18);
+  abyssGlow.scale.set(28, 22, 1);
+  group.add(abyssGlow);
 
-  // Upward-shooting volumetric emerald cavern rays
-  const emRays: GodRayMaterial[] = [];
-  for (let i = 0; i < 4; i++) {
-    const gr = createGodRayMaterial('#28ffa0', 0.13);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 28), gr.mat);
-    m.position.set((i - 1.5) * 2.2, -9, -18 + (i % 2) * 1.5);
-    m.rotation.y = (i / 4) * Math.PI;
-    m.rotation.z = (i - 1.5) * 0.08;
-    group.add(m);
-    emRays.push(gr);
+  // Towering upward emerald god-rays pouring out of the chasm
+  const rayMats: GodRayMaterial[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const gm = createGodRayMaterial('#28ffa4', 0.14);
+    rayMats.push(gm);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 42), gm.mat);
+    p.position.set(Math.cos(a) * 4.5, -10, -18 + Math.sin(a) * 4.5);
+    p.rotation.y = a;
+    p.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.12;
+    group.add(p);
   }
 
-  // Sun behind horizon
-  const sun = createSquareSun(11, textures.glowSprite);
-  sun.position.set(16, 36, -78);
-  sun.lookAt(0, 12, 0);
+  // Multi-rectangle authentic Minecraft cloud clusters around the outer rim (NEVER blocking the center dive shaft!)
+  const clouds = createMinecraftCloudClusters(
+    555, 4, 110, -58, 18, 16, '#fff7ed', 0.84,
+    (cx, cz) => Math.abs(cx) < 17 && cz > -28 && cz < 18,
+  );
+  group.add(clouds.group);
+
+  // Crisp square Minecraft sun high-right
+  const sun = createSquareSun(10, textures.glowSprite);
+  sun.position.set(22, 44, -85);
   group.add(sun);
 
-  // Build instanced island meshes
-  const grassMats = createGrassBlockMaterials(textures.grassTop, textures.grassSide, textures.dirt);
-  const dirtMat = new THREE.MeshStandardMaterial({ map: textures.dirt, roughness: 0.94 });
-  const stoneMat = new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.88 });
-  const emMat = new THREE.MeshStandardMaterial({
-    map: textures.emeraldOre,
-    emissive: '#18ff92',
-    emissiveMap: textures.emeraldOreEmissive,
-    emissiveIntensity: 1.5,
-    roughness: 0.72,
-  });
-  const logMats = createLogMaterials(textures.oakLogSide, textures.oakLogTop);
-  const leafMat = new THREE.MeshStandardMaterial({ map: textures.oakLeaves, roughness: 0.85 });
-  const vineMat = new THREE.MeshStandardMaterial({
-    map: textures.vine,
+  // Crisp blocky wind-speed streaks rushing upward past the diving hero
+  const streakCount = 44;
+  const streakGeo = new THREE.BoxGeometry(0.06, 2.2, 0.06);
+  const streakMat = new THREE.MeshBasicMaterial({
+    color: '#e6faff',
     transparent: true,
-    alphaTest: 0.35,
-    roughness: 0.9,
-    side: THREE.DoubleSide,
-  });
-
-  const allMeshes = [
-    grassB.build(unitGeo, grassMats, true, true),
-    dirtB.build(unitGeo, dirtMat, true, true),
-    stoneB.build(unitGeo, stoneMat, true, true),
-    emeraldOreB.build(unitGeo, emMat, false, false),
-    logB.build(unitGeo, logMats, true, true),
-    leafB.build(unitGeo, leafMat, true, true),
-    vineB.build(unitGeo, vineMat, false, false),
-  ];
-  for (const m of allMeshes) if (m) group.add(m);
-
-  // Cloud layer surrounding the chasm
-  const cloudMat = new THREE.MeshStandardMaterial({
-    color: '#88b4d1',
-    emissive: '#3b7396',
-    emissiveIntensity: 0.0,
-    transparent: true,
-    opacity: 0.46,
-    roughness: 0.98,
-  });
-  const cRand = mulberry32(612);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    const rad = 16 + cRand() * 20;
-    const cm = new THREE.Mesh(
-      new THREE.BoxGeometry(10 + cRand() * 10, 1.6, 5 + cRand() * 6),
-      cloudMat,
-    );
-    cm.position.set(Math.cos(a) * rad, -8 + (cRand() - 0.5) * 14, -10 + Math.sin(a) * rad);
-    group.add(cm);
-  }
-
-  // Rising glowing emerald wind-streaks rushing past during the dive
-  const pCount = 160;
-  const pBase = new Float32Array(pCount * 3);
-  const pPos = new Float32Array(pCount * 3);
-  const pRand = mulberry32(712);
-  for (let i = 0; i < pCount; i++) {
-    pBase[i * 3 + 0] = (pRand() - 0.5) * 20;
-    pBase[i * 3 + 1] = -18 + pRand() * 38;
-    pBase[i * 3 + 2] = -26 + pRand() * 36;
-  }
-  const pGeo = new THREE.BufferGeometry();
-  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-  const pMat = new THREE.PointsMaterial({
-    map: textures.glowSprite,
-    color: '#5cffb8',
-    size: 0.48,
-    transparent: true,
-    opacity: 0.85,
+    opacity: 0.48,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const spores = new THREE.Points(pGeo, pMat);
-  spores.frustumCulled = false;
-  group.add(spores);
-
-  // Emerald cave uplight
-  const upLight = new THREE.PointLight('#14ff95', 28, 52, 1.6);
-  upLight.position.set(0, -14, -18);
-  group.add(upLight);
+  const streakInst = new THREE.InstancedMesh(streakGeo, streakMat, streakCount);
+  const streakBase: Array<[number, number, number]> = [];
+  const rS = mulberry32(909);
+  for (let i = 0; i < streakCount; i++) {
+    const ang = rS() * Math.PI * 2;
+    const rad = 2.8 + rS() * 6.5;
+    streakBase.push([Math.cos(ang) * rad, rS() * 28, Math.sin(ang) * rad - 4]);
+  }
+  group.add(streakInst);
+  const dummy = new THREE.Object3D();
 
   return {
     group,
-    update: (t: number) => {
-      const local = clamp(t - 4.5, 0, 2.5);
-      wfTex.offset.y = t * 1.9;
-      for (const r of emRays) r.uniforms.uTime.value = t;
-      upLight.intensity = 28 + Math.sin(t * 5) * 6 + local * 8;
-      const attr = pGeo.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < pCount; i++) {
-        const yRaw = pBase[i * 3 + 1] + local * 9.5;
-        const yWrap = ((yRaw + 20) % 40) - 20;
-        attr.setXYZ(
-          i,
-          pBase[i * 3] + Math.sin(t * 2.5 + i) * 0.4,
-          yWrap,
-          pBase[i * 3 + 2],
-        );
+    update: (t) => {
+      fallTex.offset.set(0, t * 1.9);
+      clouds.group.position.x = Math.sin(t * 0.18) * 2.5;
+      const lt = clamp(t - 4.5, 0, 2.0);
+      for (const gm of rayMats) gm.uniforms.uTime.value = t;
+      for (let i = 0; i < streakCount; i++) {
+        const [bx, by, bz] = streakBase[i];
+        const y = ((by + lt * 34) % 34) - 18;
+        dummy.position.set(bx, y, bz - lt * 6);
+        dummy.scale.set(1, 0.6 + lt * 0.8, 1);
+        dummy.updateMatrix();
+        streakInst.setMatrixAt(i, dummy.matrix);
       }
-      attr.needsUpdate = true;
+      streakInst.instanceMatrix.needsUpdate = true;
     },
   };
 }

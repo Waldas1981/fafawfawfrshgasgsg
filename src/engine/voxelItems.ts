@@ -219,6 +219,45 @@ export function createDiamondGem(scale = 1): THREE.Group {
   );
 }
 
+const EMERALD_GEM_GRID = [
+  '....EEEE....',
+  '...EeeEEe...',
+  '..EeeLLEEe..',
+  '..EeLGGGEe..',
+  '..EeGGGGde..',
+  '..EeGGGGde..',
+  '..EeGGGdde..',
+  '..EegGddde..',
+  '...EedddE...',
+  '....EEEE....',
+  '............',
+  '............',
+];
+
+const EMERALD_PALETTE: Record<string, { color: string; emissive?: boolean }> = {
+  E: { color: '#065f2e' },
+  e: { color: '#10b958', emissive: true },
+  G: { color: '#22e572', emissive: true },
+  g: { color: '#17cc62', emissive: true },
+  L: { color: '#b9ffd4', emissive: true },
+  d: { color: '#0a8540' },
+};
+
+export function createEmeraldGem(scale = 1): THREE.Group {
+  return buildVoxelMesh(
+    EMERALD_GEM_GRID,
+    EMERALD_PALETTE,
+    0.044 * scale,
+    0.072 * scale,
+    6,
+    5,
+    0.42,
+    0.16,
+    '#22ff88',
+    0.85,
+  );
+}
+
 export function createOakStick(scale = 1): THREE.Group {
   return buildVoxelMesh(
     STICK_GRID,

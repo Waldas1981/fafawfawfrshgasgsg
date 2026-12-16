@@ -725,6 +725,36 @@ async function synthesizeTrailerAudio(): Promise<AudioBuffer> {
     o.start(10.98);
     o.stop(11.3);
   }
+  // Punchy Minecraft critical-hit crystalline ping & meaty crunch at 11.005s
+  for (const [cf, ct, cg] of [[1568, 11.004, 0.2], [2349, 11.018, 0.16], [190, 11.002, 0.34]] as const) {
+    const o = ctx.createOscillator();
+    o.type = cf < 400 ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(cf, ct);
+    o.frequency.exponentialRampToValueAtTime(Math.max(40, cf * (cf < 400 ? 0.32 : 1.08)), ct + 0.14);
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, ct);
+    e.gain.linearRampToValueAtTime(cg, ct + 0.006);
+    e.gain.exponentialRampToValueAtTime(0.0001, ct + 0.16);
+    o.connect(e);
+    e.connect(sfxBus);
+    if (cf > 400) e.connect(reverbSend);
+    o.start(ct);
+    o.stop(ct + 0.18);
+  }
+  // Sparkling crystalline amethyst/emerald lush-cave chimes during Shot 4 reveal (7.22..8.02s)
+  for (const [ef, et, eg] of [[1174.66, 7.22, 0.11], [1396.91, 7.54, 0.1], [1760.0, 7.88, 0.12], [2093.0, 8.16, 0.09]] as const) {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(ef, et);
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, et);
+    e.gain.linearRampToValueAtTime(eg, et + 0.012);
+    e.gain.exponentialRampToValueAtTime(0.0001, et + 0.65);
+    o.connect(e);
+    e.connect(reverbSend);
+    o.start(et);
+    o.stop(et + 0.68);
+  }
 
   // F344 (11.48s): Reverse-suction vacuum riser -> dead-silent choke at 11.96s!
   {

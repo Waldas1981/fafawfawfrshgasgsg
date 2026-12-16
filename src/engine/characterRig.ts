@@ -130,16 +130,24 @@ export class MinecraftHeroRig {
     const headMesh = new THREE.Mesh(headGeo, this.skinMat);
     headMesh.position.set(0, 4 * px, 0);
     headMesh.castShadow = true;
-    headMesh.receiveShadow = true;
+    headMesh.receiveShadow = false; // prevents jagged shadow acne on chin & brow in close-ups
     this.head.add(headMesh);
 
-    // Expressive eyebrows & eyelids (hidden if custom skin uploaded)
+    // Expressive slim 3D eyebrows & eyelids (cleanly separated above 2x1 eyes — never doubled!)
     const browMat = new THREE.MeshStandardMaterial({ color: preset.hair, roughness: 0.9 });
-    const browGeo = new THREE.BoxGeometry(2.1 * px, 0.55 * px, 0.25 * px);
+    const browGeo = new THREE.BoxGeometry(2.05 * px, 0.36 * px, 0.22 * px);
     this.leftBrow = new THREE.Mesh(browGeo, browMat);
-    this.leftBrow.position.set(2.0 * px, 4.35 * px, 4.12 * px);
+    this.leftBrow.position.set(2.0 * px, 4.78 * px, 4.14 * px);
     this.rightBrow = new THREE.Mesh(browGeo, browMat);
-    this.rightBrow.position.set(-2.0 * px, 4.35 * px, 4.12 * px);
+    this.rightBrow.position.set(-2.0 * px, 4.78 * px, 4.14 * px);
+
+    // Subtle heroic pixel eye catchlights centered cleanly on both irises
+    const catchGeo = new THREE.BoxGeometry(0.32 * px, 0.32 * px, 0.08 * px);
+    const catchMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const lCatch = new THREE.Mesh(catchGeo, catchMat);
+    lCatch.position.set(1.42 * px, 3.74 * px, 4.06 * px);
+    const rCatch = new THREE.Mesh(catchGeo, catchMat);
+    rCatch.position.set(-1.42 * px, 3.74 * px, 4.06 * px);
 
     const lidMat = new THREE.MeshStandardMaterial({ color: preset.skinShadow, roughness: 0.9 });
     const lidGeo = new THREE.BoxGeometry(2.1 * px, 1.05 * px, 0.18 * px);
@@ -150,7 +158,7 @@ export class MinecraftHeroRig {
     this.rightEyelid.position.set(-2.0 * px, 3.55 * px, 4.08 * px);
     this.rightEyelid.scale.y = 0.001;
 
-    this.expressionGroup.add(this.leftBrow, this.rightBrow, this.leftEyelid, this.rightEyelid);
+    this.expressionGroup.add(this.leftBrow, this.rightBrow, lCatch, rCatch, this.leftEyelid, this.rightEyelid);
     this.head.add(this.expressionGroup);
 
     // Arms (4x12x4) pivoting at shoulder (y=10px in torso)
@@ -205,17 +213,17 @@ export class MinecraftHeroRig {
     rLegMesh.castShadow = true;
     this.rightLeg.add(rLegMesh);
 
-    // Diamond Armor Shells (sculpted gleaming metallic PBR)
+    // Diamond Armor Shells (authentic satin Minecraft diamond — crisp gleam, zero flat white glare!)
     const makeArmorMat = (map: THREE.Texture, cutout = false) => {
       const m = new THREE.MeshStandardMaterial({
         map,
         bumpMap: textures.diamondArmorBump,
-        bumpScale: 0.015,
+        bumpScale: 0.012,
         roughnessMap: textures.diamondArmorRough,
-        roughness: 0.18,
-        metalness: 0.78,
-        emissive: new THREE.Color('#2de6de'),
-        emissiveIntensity: 0.16,
+        roughness: 0.44,
+        metalness: 0.46,
+        emissive: new THREE.Color('#19b8b0'),
+        emissiveIntensity: 0.12,
         alphaTest: cutout ? 0.35 : 0,
         transparent: cutout,
         side: cutout ? THREE.DoubleSide : THREE.FrontSide,
@@ -240,7 +248,8 @@ export class MinecraftHeroRig {
       plateMat,
     ]);
     helmMesh.position.set(0, 4.15 * px, 0);
-    helmMesh.castShadow = true;
+    helmMesh.castShadow = false; // prevents harsh visor shadow lines across close-up face
+    helmMesh.receiveShadow = false;
     this.head.add(helmMesh);
     this.armorMeshes.push(helmMesh);
 
@@ -450,17 +459,20 @@ export class MinecraftHeroRig {
     const rl = p.rightLegRot ?? [0, 0, 0];
     this.rightLeg.rotation.set(rl[0], rl[1], rl[2]);
 
+    // Clamp cape segment bends to natural Mojang-trailer flowing S-curves (never stiffly folding 140° over head)
     const cr = p.capeRot ?? [0.18, 0.14, 0.16];
-    this.cape1.rotation.set(cr[0], p.capeSwayY ?? 0, 0);
-    this.cape2.rotation.set(cr[1], (p.capeSwayY ?? 0) * 0.7, 0);
-    this.cape3.rotation.set(cr[2], (p.capeSwayY ?? 0) * 0.5, 0);
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    this.cape1.rotation.set(clamp(cr[0], 0.06, 0.88), p.capeSwayY ?? 0, 0);
+    this.cape2.rotation.set(clamp(cr[1], -0.28, 0.32), (p.capeSwayY ?? 0) * 0.7, 0);
+    this.cape3.rotation.set(clamp(cr[2], -0.28, 0.32), (p.capeSwayY ?? 0) * 0.5, 0);
 
+    // Heroic brow sign: leftBrow is at +X (viewer's LEFT when facing +Z), so +ba slopes inner corner DOWN = fierce/heroic!
     const ba = p.browAngle ?? 0;
     const bl = p.browLift ?? 0;
-    this.leftBrow.rotation.z = -ba;
-    this.rightBrow.rotation.z = ba;
-    this.leftBrow.position.y = (4.35 + bl) * px;
-    this.rightBrow.position.y = (4.35 + bl) * px;
+    this.leftBrow.rotation.z = ba;
+    this.rightBrow.rotation.z = -ba;
+    this.leftBrow.position.y = (4.78 + bl) * px;
+    this.rightBrow.position.y = (4.78 + bl) * px;
 
     const blink = Math.max(0.001, Math.min(1, p.blink ?? 0));
     this.leftEyelid.scale.y = blink;

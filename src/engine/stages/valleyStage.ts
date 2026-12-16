@@ -3,11 +3,14 @@ import { mulberry32 } from '../../data/timeline';
 import { createGodRayMaterial, createSquareSun, type GodRayMaterial } from '../skyAndRays';
 import type { BlockTexturePack } from '../textures';
 import {
-  addOakTree,
-  addSpruceTree,
-  createGrassBlockMaterials,
-  createLogMaterials,
-  VoxelBucket,
+  createBlockPalette,
+  createMinecraftCloudClusters,
+  createMinecraftLantern,
+  createMinecraftSheep,
+  createMinecraftTorch,
+  createSteppedMountainSkyline,
+  CrossSpriteBucket,
+  VoxelWorld,
 } from './voxelHelpers';
 
 export const HERO_CLIFF_POS = new THREE.Vector3(0, 9.5, 2.0); // Top surface of grass block at (0, 9, 2)
@@ -19,32 +22,25 @@ export interface ValleyStage {
 
 /** Deterministic valley heightfield with central winding river, twin mountain ridges, and hero overlook */
 export function getValleyHeight(x: number, z: number): number {
-  // Winding river centerline
   const riverX = Math.sin(z * 0.085) * 4.5 + Math.cos(z * 0.035) * 1.5;
   const distRiver = Math.abs(x - riverX);
 
-  // Broad U-shaped valley walls rising toward dramatic flanking mountain ridges
   const wall = Math.pow(Math.max(0, (distRiver - 4.0) / 14.5), 1.85) * 18.0;
-  // Twin iconic distant sunrise peaks framing the sun near (-18, -32) and (+19, -30)
   const peakL = 17.5 * Math.exp(-((x + 17) ** 2 + (z + 28) ** 2) / 120);
   const peakR = 16.0 * Math.exp(-((x - 19) ** 2 + (z + 26) ** 2) / 125);
-  // Keep a clear dramatic sunrise saddle directly behind the cliff at x ≈ -2, z < -10
   const saddleDip = -4.0 * Math.exp(-((x + 1) ** 2) / 55) * (z < -6 ? 1 : 0);
 
-  // Rolling hills noise
   const hills =
     Math.sin(x * 0.14) * Math.cos(z * 0.13) * 1.8 +
     Math.sin(x * 0.29 + z * 0.21) * 0.85;
 
   let h = 2.0 + wall + peakL + peakR + saddleDip + hills;
 
-  // Carve winding river bed (water surface at y = 2.65)
   if (distRiver < 4.2) {
     const t = distRiver / 4.2;
     h = 0.6 + t * t * (h - 0.6);
   }
 
-  // Dramatic Hero Cliff Overlook promontory at (0, 9, 2), sharply plunging in front (+Z) and sides
   const dx = x - 0;
   const dz = z - 2;
   const cliffDist = Math.sqrt((dx / 3.1) ** 2 + (dz / 3.4) ** 2);
@@ -55,13 +51,11 @@ export function getValleyHeight(x: number, z: number): number {
     h = Math.max(h, 9 - blend * 7.5);
   }
 
-  // Narrow stone/grass spine behind cliff going slightly left so it feels anchored, NOT blocking sunrise!
   const spineDist = Math.sqrt(((x + 4.8) / 3.5) ** 2 + ((z - 0.5) / 3.0) ** 2);
   if (spineDist < 1.0) {
     h = Math.max(h, 7.2);
   }
 
-  // Keep camera flight corridor at z = 12..34, x = 0..10 gently low & open so drone view is unobstructed
   const corrDist = Math.sqrt(((x - 5) / 9) ** 2 + ((z - 22) / 14) ** 2);
   if (corrDist < 1.0) {
     h = Math.min(h, 4.5 + corrDist * 3.0);
@@ -72,276 +66,353 @@ export function getValleyHeight(x: number, z: number): number {
 
 export function createValleyStage(textures: BlockTexturePack): ValleyStage {
   const group = new THREE.Group();
-  const unitGeo = new THREE.BoxGeometry(1, 1, 1);
+  const palette = createBlockPalette(textures);
+  const world = new VoxelWorld();
 
-  const grassB = new VoxelBucket();
-  const dirtB = new VoxelBucket();
-  const stoneB = new VoxelBucket();
-  const oakLogB = new VoxelBucket();
-  const birchLogB = new VoxelBucket();
-  const oakLeafB = new VoxelBucket();
-  const spruceLeafB = new VoxelBucket();
-  const flowerRedB = new VoxelBucket();
-  const flowerYellowB = new VoxelBucket();
+  const shortGrassB = new CrossSpriteBucket();
+  const poppyB = new CrossSpriteBucket();
+  const dandelionB = new CrossSpriteBucket();
+  const orchidB = new CrossSpriteBucket();
+  const caneB = new CrossSpriteBucket();
+  const lilyPositions: Array<[number, number]> = [];
 
-  const minX = -32;
-  const maxX = 32;
-  const minZ = -36;
-  const maxZ = 34;
-  const sizeX = maxX - minX + 1;
-  const sizeZ = maxZ - minZ + 1;
-  const heights = new Int16Array(sizeX * sizeZ);
+  const rand = mulberry32(202501);
+  const xMin = -30;
+  const xMax = 30;
+  const zMin = -36;
+  const zMax = 24;
+  const w = xMax - xMin + 1;
+  const d = zMax - zMin + 1;
+  const heights = new Int16Array(w * d);
+  const hAt = (x: number, z: number): number => {
+    if (x < xMin || x > xMax || z < zMin || z > zMax) return 2;
+    return heights[(x - xMin) * d + (z - zMin)];
+  };
 
-  const idx = (x: number, z: number) => (z - minZ) * sizeX + (x - minX);
-  for (let z = minZ; z <= maxZ; z++) {
-    for (let x = minX; x <= maxX; x++) {
-      heights[idx(x, z)] = getValleyHeight(x, z);
+  for (let x = xMin; x <= xMax; x++) {
+    for (let z = zMin; z <= zMax; z++) {
+      heights[(x - xMin) * d + (z - zMin)] = getValleyHeight(x, z);
     }
   }
 
-  const rand = mulberry32(2026);
-  const waterY = 2;
+  // Reserve a flat terrace for a cozy Minecraft Oak & Cobblestone Watchtower Cabin at (11..15, -14..-10)
+  const cabinX = 12;
+  const cabinZ = -12;
+  const cabinBaseY = 7;
 
-  for (let z = minZ; z <= maxZ; z++) {
-    for (let x = minX; x <= maxX; x++) {
-      const h = heights[idx(x, z)];
-      const hN = z > minZ ? heights[idx(x, z - 1)] : h;
-      const hS = z < maxZ ? heights[idx(x, z + 1)] : h;
-      const hW = x > minX ? heights[idx(x - 1, z)] : h;
-      const hE = x < maxX ? heights[idx(x + 1, z)] : h;
-      const minNeighbor = Math.min(hN, hS, hW, hE);
-      const startY = Math.max(0, minNeighbor === h ? h : Math.min(h - 1, minNeighbor));
+  for (let x = xMin; x <= xMax; x++) {
+    for (let z = zMin; z <= zMax; z++) {
+      const h = hAt(x, z);
+      const minNb = Math.min(hAt(x - 1, z), hAt(x + 1, z), hAt(x, z - 1), hAt(x, z + 1));
+      const startY = Math.max(0, minNb - 1);
+      const riverX = Math.sin(z * 0.085) * 4.5 + Math.cos(z * 0.035) * 1.5;
+      const distRiver = Math.abs(x - riverX);
+      const steep = h - minNb >= 3;
 
       for (let y = startY; y <= h; y++) {
         if (y === h) {
-          if (h >= 15) {
-            stoneB.add(x, y, z);
-          } else if (h <= waterY) {
-            dirtB.add(x, y, z);
-          } else {
-            grassB.add(x, y, z);
-          }
-        } else if (y >= h - 2 && h < 15) {
-          dirtB.add(x, y, z);
+          if (h >= 19) world.set(x, y, z, 'snow');
+          else if (h === 18) world.set(x, y, z, 'snow_grass');
+          else if (h >= 14 || (steep && h >= 11)) world.set(x, y, z, rand() < 0.2 ? 'cobble' : 'stone');
+          else if (h <= 2) world.set(x, y, z, rand() < 0.72 ? 'sand' : 'gravel');
+          else if (h === 3 && distRiver < 5.6 && rand() < 0.72) world.set(x, y, z, 'sand');
+          else world.set(x, y, z, 'grass');
+        } else if (h - y <= 2 && h < 15) {
+          world.set(x, y, z, h <= 3 ? 'sand' : 'dirt');
         } else {
-          stoneB.add(x, y, z);
+          world.set(x, y, z, rand() < 0.08 ? 'cobble' : 'stone');
         }
       }
 
-      // Flowers on sunny grass away from hero cliff center
-      const dCliff = Math.hypot(x, z - 2);
-      if (h > waterY && h < 12 && dCliff > 2.2 && rand() < 0.045) {
-        if (rand() < 0.55) {
-          flowerYellowB.add(x, h + 0.68, z, 0.22, 0.36, 0.22);
-        } else {
-          flowerRedB.add(x, h + 0.68, z, 0.22, 0.36, 0.22);
+      // Authentic X-crossed Minecraft flora on lush grass
+      const distHero = Math.hypot(x - 0, z - 2);
+      const nearCabin = Math.abs(x - cabinX) <= 3 && Math.abs(z - cabinZ) <= 3;
+      const onGrass = h >= 4 && h <= 14 && !steep && !nearCabin;
+
+      if (onGrass && distHero > 1.15 && z < 16) {
+        const roll = rand();
+        const topY = h + 0.5;
+        if (roll < 0.14) shortGrassB.add(x + (rand() - 0.5) * 0.25, topY, z + (rand() - 0.5) * 0.25, 0.85, 0.78);
+        else if (roll < 0.185) poppyB.add(x + (rand() - 0.5) * 0.2, topY, z + (rand() - 0.5) * 0.2, 0.78, 0.78);
+        else if (roll < 0.225) dandelionB.add(x + (rand() - 0.5) * 0.2, topY, z + (rand() - 0.5) * 0.2, 0.76, 0.76);
+        else if (roll < 0.245) orchidB.add(x + (rand() - 0.5) * 0.2, topY, z + (rand() - 0.5) * 0.2, 0.78, 0.78);
+      }
+
+      // Sugar cane along sunny sandy riverbanks
+      if (h === 3 && distRiver >= 3.2 && distRiver <= 5.4 && z < 10 && z > -28 && rand() < 0.085) {
+        const stalks = 2 + (rand() > 0.55 ? 1 : 0);
+        for (let s = 0; s < stalks; s++) {
+          caneB.add(x, h + 0.5 + s * 0.96, z, 0.9, 1.0);
         }
+      }
+
+      // Lily pads floating gently on river surface
+      if (h <= 2 && distRiver < 2.2 && z < 12 && z > -24 && rand() < 0.05) {
+        lilyPositions.push([x, z]);
+      }
+
+      // Frame the hero cliff rim with 3 iconic Minecraft flowers
+      if (distHero > 1.5 && distHero < 2.9 && h === 9 && rand() < 0.45) {
+        (rand() > 0.5 ? poppyB : dandelionB).add(x, 9.5, z, 0.72, 0.72);
       }
     }
   }
 
-  // Hand-curated + seeded trees placed safely outside the cliff & camera sweep path
-  const treeCoords: [number, number, 'oak' | 'birch' | 'spruce'][] = [
-    [-9, 10, 'oak'], [-12, 4, 'oak'], [-8, -6, 'birch'], [-13, -10, 'oak'],
-    [11, 14, 'oak'], [14, 7, 'birch'], [10, -4, 'oak'], [13, -11, 'oak'],
-    [-16, 15, 'spruce'], [-19, 6, 'spruce'], [-18, -3, 'spruce'], [-21, -14, 'spruce'],
-    [-15, -20, 'spruce'], [18, 12, 'spruce'], [20, 2, 'spruce'], [17, -7, 'spruce'],
-    [22, -14, 'spruce'], [15, -19, 'spruce'], [-6, 18, 'birch'], [12, 22, 'oak'],
-    [-11, 23, 'oak'], [-14, 19, 'birch'], [16, 20, 'spruce'], [-9, -15, 'oak'],
-    [9, -16, 'birch'], [-24, -4, 'spruce'], [24, -4, 'spruce'], [-23, 12, 'spruce'],
-    [24, 10, 'spruce'], [-10, -24, 'spruce'], [11, -24, 'spruce'], [8, 10, 'birch'],
-  ];
-
-  for (const [tx, tz, kind] of treeCoords) {
-    if (tx < minX + 2 || tx > maxX - 2 || tz < minZ + 2 || tz > maxZ - 2) continue;
-    const h = heights[idx(tx, tz)];
-    if (h <= waterY || h >= 14) continue;
-    if (kind === 'spruce') {
-      addSpruceTree(oakLogB, spruceLeafB, tx, h + 1, tz, 6 + Math.floor(rand() * 3));
-    } else if (kind === 'birch') {
-      addOakTree(birchLogB, oakLeafB, tx, h + 1, tz, 5 + Math.floor(rand() * 2));
-    } else {
-      addOakTree(oakLogB, oakLeafB, tx, h + 1, tz, 4 + Math.floor(rand() * 2));
+  // Cozy Minecraft Oak & Cobblestone Watchtower Cabin across the river (instant Minecraft recognition!)
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 2; dz++) {
+      const wx = cabinX + dx;
+      const wz = cabinZ + dz;
+      const groundH = hAt(wx, wz);
+      for (let y = Math.min(groundH, cabinBaseY - 3); y <= cabinBaseY; y++) {
+        world.set(wx, y, wz, 'cobble');
+      }
+      const isCorner = Math.abs(dx) === 2 && Math.abs(dz) === 2;
+      const isWall = Math.abs(dx) === 2 || Math.abs(dz) === 2;
+      for (let dy = 1; dy <= 3; dy++) {
+        if (isCorner) world.set(wx, cabinBaseY + dy, wz, 'oak_log');
+        else if (isWall) {
+          // Leave cozy window openings on front (-X / +Z) wall at dy = 2
+          if (dy === 2 && (dx === 0 || dz === 0)) continue;
+          world.set(wx, cabinBaseY + dy, wz, dy === 1 ? 'cobble' : 'oak_planks');
+        }
+      }
     }
   }
+  // Pitched spruce/oak stepped Minecraft roof
+  for (let tier = 0; tier <= 2; tier++) {
+    const r = 3 - tier;
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        world.set(cabinX + dx, cabinBaseY + 4 + tier, cabinZ + dz, tier === 2 ? 'spruce_log' : 'oak_planks');
+      }
+    }
+  }
+  // Warm glowing window interior block inside cabin
+  const cabinGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(3.1, 1.3, 3.1),
+    new THREE.MeshBasicMaterial({ color: '#fde047' }),
+  );
+  cabinGlow.position.set(cabinX, cabinBaseY + 2, cabinZ);
+  group.add(cabinGlow);
+  const cabinLantern = createMinecraftLantern(textures, 0.7, false);
+  cabinLantern.position.set(cabinX - 3, cabinBaseY + 3.4, cabinZ);
+  group.add(cabinLantern);
 
-  const grassMats = createGrassBlockMaterials(textures.grassTop, textures.grassSide, textures.dirt);
-  const dirtMat = new THREE.MeshStandardMaterial({ map: textures.dirt, roughness: 0.94 });
-  const stoneMat = new THREE.MeshStandardMaterial({
-    map: textures.stone,
-    bumpMap: textures.stoneBump,
-    bumpScale: 0.03,
-    roughness: 0.88,
-  });
-  const oakLogMats = createLogMaterials(textures.oakLogSide, textures.oakLogTop);
-  const birchLogMats = createLogMaterials(textures.birchLogSide, textures.oakLogTop);
-  const oakLeafMat = new THREE.MeshStandardMaterial({ map: textures.oakLeaves, roughness: 0.85 });
-  const spruceLeafMat = new THREE.MeshStandardMaterial({ map: textures.spruceLeaves, roughness: 0.88 });
-  const redMat = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.7 });
-  const yellowMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.7 });
+  // Authentic Minecraft Oak-Plank Arched Bridge spanning the river at z = -9
+  for (let bx = -5; bx <= 5; bx++) {
+    const arch = Math.abs(bx) <= 1 ? 5 : Math.abs(bx) <= 3 ? 4 : 3;
+    for (let bz = -10; bz <= -9; bz++) {
+      world.set(bx, arch, bz, 'oak_planks');
+    }
+    if (Math.abs(bx) === 3 || Math.abs(bx) === 1) {
+      for (let py = 1; py < arch; py++) {
+        world.set(bx, py, -10, 'oak_log');
+        world.set(bx, py, -9, 'oak_log');
+      }
+      world.set(bx, arch + 1, -10, 'oak_log');
+    }
+  }
+  const bridgeTorchL = createMinecraftTorch(textures);
+  bridgeTorchL.position.set(-1, 6.5, -10);
+  const bridgeTorchR = createMinecraftTorch(textures);
+  bridgeTorchR.position.set(1, 6.5, -10);
+  group.add(bridgeTorchL, bridgeTorchR);
 
-  const meshes = [
-    grassB.build(unitGeo, grassMats, true, true),
-    dirtB.build(unitGeo, dirtMat, true, true),
-    stoneB.build(unitGeo, stoneMat, true, true),
-    oakLogB.build(unitGeo, oakLogMats, true, true),
-    birchLogB.build(unitGeo, birchLogMats, true, true),
-    oakLeafB.build(unitGeo, oakLeafMat, true, true),
-    spruceLeafB.build(unitGeo, spruceLeafMat, true, true),
-    flowerRedB.build(unitGeo, redMat, false, false),
-    flowerYellowB.build(unitGeo, yellowMat, false, false),
+  // Subtle hero cliff-side torch behind-left (warm survival touch!)
+  const cliffTorch = createMinecraftTorch(textures);
+  cliffTorch.position.set(-2.3, 9.5, 1.4);
+  group.add(cliffTorch);
+
+  // Scatter authentic alpha-cutout Oak, Birch, and Spruce trees (clear sunrise saddle & camera corridor!)
+  const treeCoords: Array<[number, number, 'oak' | 'birch' | 'spruce']> = [
+    [-11, -3, 'oak'], [-14, -9, 'spruce'], [-9, -15, 'birch'], [-18, -14, 'spruce'],
+    [-21, -21, 'spruce'], [-13, -22, 'oak'], [-16, 4, 'oak'], [-12, 8, 'birch'],
+    [-20, 2, 'spruce'], [-8, 12, 'oak'],
+    [10, -2, 'oak'], [16, -6, 'spruce'], [18, -18, 'spruce'],
+    [14, -23, 'oak'], [22, -11, 'spruce'], [13, 6, 'birch'], [17, 10, 'oak'],
+    [22, 4, 'spruce'], [9, 14, 'oak'], [-24, -6, 'spruce'], [25, -4, 'spruce'],
+    [-7, -26, 'oak'], [8, -28, 'spruce'], [-15, -31, 'spruce'], [15, -31, 'spruce'],
+    [-6, 1, 'oak'],
   ];
-  for (const m of meshes) if (m) group.add(m);
-
-  // Shimmering winding valley river surface
-  const waterTex = textures.water.clone();
-  waterTex.repeat.set(16, 20);
-  waterTex.needsUpdate = true;
-  const waterMat = new THREE.MeshStandardMaterial({
-    map: waterTex,
-    color: '#34b8e0',
-    roughness: 0.14,
-    metalness: 0.35,
-    transparent: true,
-    opacity: 0.84,
-    emissive: '#0e4c66',
-    emissiveIntensity: 0.25,
+  treeCoords.forEach(([tx, tz, kind], i) => {
+    const h = hAt(tx, tz);
+    if (h < 4 || h > 16) return;
+    if (kind === 'spruce') world.addSpruceTree(tx, h + 1, tz, 6 + (i % 3));
+    else world.addOakTree(tx, h + 1, tz, 500 + i * 17, kind === 'birch');
   });
-  const waterPlane = new THREE.Mesh(new THREE.PlaneGeometry(58, 72), waterMat);
-  waterPlane.rotation.x = -Math.PI / 2;
-  waterPlane.position.set(0, 2.72, -1);
-  waterPlane.receiveShadow = true;
-  group.add(waterPlane);
 
-  // Distant left-cliff waterfall pouring down into the valley
-  const wfTex = textures.water.clone();
-  wfTex.repeat.set(2, 10);
-  wfTex.needsUpdate = true;
-  const wfMat = new THREE.MeshStandardMaterial({
-    map: wfTex,
-    color: '#7ee6ff',
-    emissive: '#38bdf8',
-    emissiveIntensity: 0.32,
-    roughness: 0.2,
+  // Build face-culled Smooth-Lighting AO terrain mesh!
+  group.add(world.build(palette, true, true));
+
+  // Add X-crossed alpha-cutout flora meshes
+  const floraMat = (map: THREE.Texture) =>
+    new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.92 });
+  const sgM = shortGrassB.build(floraMat(textures.shortGrass));
+  const ppM = poppyB.build(floraMat(textures.poppy));
+  const dnM = dandelionB.build(floraMat(textures.dandelion));
+  const boM = orchidB.build(floraMat(textures.blueOrchid));
+  const scM = caneB.build(floraMat(textures.sugarCane));
+  for (const m of [sgM, ppM, dnM, boM, scM]) if (m) group.add(m);
+
+  // Lily pads on river
+  if (lilyPositions.length > 0) {
+    const lpGeo = new THREE.PlaneGeometry(0.82, 0.82);
+    lpGeo.rotateX(-Math.PI / 2);
+    const lpMat = new THREE.MeshStandardMaterial({ map: textures.lilyPad, alphaTest: 0.45, roughness: 0.85 });
+    const lpInst = new THREE.InstancedMesh(lpGeo, lpMat, lilyPositions.length);
+    const dummy = new THREE.Object3D();
+    lilyPositions.forEach(([lx, lz], i) => {
+      dummy.position.set(lx, 2.72, lz);
+      dummy.rotation.y = (i % 4) * (Math.PI / 2);
+      dummy.updateMatrix();
+      lpInst.setMatrixAt(i, dummy.matrix);
+    });
+    lpInst.instanceMatrix.needsUpdate = true;
+    group.add(lpInst);
+  }
+
+  // 2 cute blocky Minecraft Sheep grazing on sunlit meadow!
+  const sheep1 = createMinecraftSheep(textures);
+  const sh1Y = hAt(-8, -6);
+  sheep1.position.set(-8, sh1Y + 0.5, -6);
+  sheep1.rotation.y = 0.85;
+  const sheep2 = createMinecraftSheep(textures);
+  const sh2Y = hAt(7, -14);
+  sheep2.position.set(7, sh2Y + 0.5, -14);
+  sheep2.rotation.y = -1.1;
+  group.add(sheep1, sheep2);
+
+  // Shimmering animated Minecraft river plane
+  const riverTex = textures.water.clone();
+  riverTex.needsUpdate = true;
+  riverTex.repeat.set(16, 26);
+  const riverMat = new THREE.MeshStandardMaterial({
+    map: riverTex,
+    color: '#34b8e6',
+    roughness: 0.22,
+    metalness: 0.08,
     transparent: true,
     opacity: 0.82,
   });
-  const waterfall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 13.5, 0.9), wfMat);
-  waterfall.position.set(-13.8, 9.2, -20.5);
-  waterfall.rotation.y = 0.25;
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(24, 68), riverMat);
+  river.rotation.x = -Math.PI / 2;
+  river.position.set(0.5, 2.68, -6);
+  river.receiveShadow = true;
+  group.add(river);
+
+  // Sparkling waterfall tumbling down left canyon cliff + splash foam blocks
+  const fallTex = textures.water.clone();
+  fallTex.needsUpdate = true;
+  fallTex.repeat.set(1.5, 7);
+  const fallMat = new THREE.MeshStandardMaterial({
+    map: fallTex,
+    color: '#6ee0ff',
+    roughness: 0.2,
+    transparent: true,
+    opacity: 0.84,
+    emissive: new THREE.Color('#2ca8d6'),
+    emissiveIntensity: 0.22,
+  });
+  const waterfall = new THREE.Mesh(new THREE.BoxGeometry(2.0, 14.5, 1.0), fallMat);
+  waterfall.position.set(-14.5, 9.5, -24.5);
   group.add(waterfall);
 
-  // Distant low-poly horizon mountain backdrop ring so fog feels vast
-  const farMat = new THREE.MeshStandardMaterial({ color: '#586882', roughness: 0.95 });
-  const farPeaks: [number, number, number, number, number][] = [
-    [-42, 14, -52, 22, 30],
-    [40, 15, -50, 24, 32],
-    [-22, 11, -58, 18, 22],
-    [24, 12, -56, 20, 24],
-    [0, 6, -68, 28, 14],
-  ];
-  for (const [fx, fy, fz, fw, fh] of farPeaks) {
-    const pm = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fw * 0.7), farMat);
-    pm.position.set(fx, fy, fz);
-    group.add(pm);
+  const foamBlocks: THREE.Mesh[] = [];
+  const foamGeo = new THREE.BoxGeometry(0.65, 0.45, 0.65);
+  const foamMat = new THREE.MeshBasicMaterial({ color: '#e0f7ff', transparent: true, opacity: 0.82 });
+  for (let i = 0; i < 8; i++) {
+    const fm = new THREE.Mesh(foamGeo, foamMat);
+    fm.position.set(-14.5 + (i - 3.5) * 0.42, 2.85, -23.8 + (i % 3) * 0.35);
+    group.add(fm);
+    foamBlocks.push(fm);
   }
 
-  // Iconic square sunrise Minecraft sun
-  const sun = createSquareSun(10.5, textures.glowSprite);
-  sun.position.set(-10.5, 22.0, -82);
-  sun.lookAt(0, 10, 0);
+  // Real terraced snow-capped blocky Minecraft mountain skyline (NO giant flat untextured grey boxes!)
+  const mountains = createSteppedMountainSkyline(
+    701,
+    [
+      { cx: -52, cz: -70, baseY: 0, peakH: 46, rx: 30, rz: 20 },
+      { cx: -22, cz: -84, baseY: 0, peakH: 38, rx: 22, rz: 16 },
+      { cx: 24, cz: -80, baseY: 0, peakH: 44, rx: 24, rz: 18 },
+      { cx: 56, cz: -66, baseY: 0, peakH: 48, rx: 28, rz: 20 },
+    ],
+    { low: '#5b5e73', mid: '#7c768f', snow: '#ffeedc' },
+    3.6,
+    true,
+  );
+  group.add(mountains.group);
+
+  // Authentic multi-rectangle Minecraft cloud clusters drifting lazily across the sunrise sky!
+  const clouds = createMinecraftCloudClusters(808, 30, 120, -78, 12, 16, '#fff2df', 0.88);
+  group.add(clouds.group);
+
+  // Iconic crisp square Minecraft sun sitting centered in the mountain saddle
+  const sun = createSquareSun(11.5, textures.glowSprite);
+  sun.position.set(-10, 22, -92);
   group.add(sun);
 
-  // Warm volumetric sunrise god-ray shafts streaming through the mountain saddle
-  const rays: GodRayMaterial[] = [];
-  const raySpecs: [number, number, number, number, number, number][] = [
-    [-9, 15, -24, 10, 44, 0.11],
-    [-2, 16, -28, 12, 48, 0.08],
-    [6, 14, -22, 9, 40, 0.1],
-    [-2.5, 13.0, -7, 5.5, 20, 0.06],
+  // Soft golden BSL-shader volumetric sunrise god-rays
+  const rayMats: GodRayMaterial[] = [];
+  const raySpecs: Array<[number, number, number, number, number, number]> = [
+    [-16, 17, -42, 12, 48, -0.34],
+    [-4, 18, -46, 15, 52, -0.14],
+    [10, 17, -42, 13, 48, 0.22],
+    [21, 15, -38, 11, 44, 0.42],
+    [-25, 14, -34, 10, 40, -0.52],
   ];
-  for (const [rx, ry, rz, rw, rh, op] of raySpecs) {
-    const gr = createGodRayMaterial('#ffd185', op);
-    const rm = new THREE.Mesh(new THREE.PlaneGeometry(rw, rh), gr.mat);
-    rm.position.set(rx, ry, rz);
-    rm.rotation.set(0.55, 0.12, -0.28);
-    group.add(rm);
-    rays.push(gr);
+  for (const [rx, ry, rz, rw, rh, rotZ] of raySpecs) {
+    const gm = createGodRayMaterial('#ffd180', 0.085);
+    rayMats.push(gm);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(rw, rh), gm.mat);
+    plane.position.set(rx, ry, rz);
+    plane.rotation.z = rotZ;
+    group.add(plane);
   }
 
-  // Drifting blocky sunrise clouds
-  const cloudMat = new THREE.MeshStandardMaterial({
-    color: '#ffe6c7',
-    emissive: '#e89d58',
-    emissiveIntensity: 0.12,
-    roughness: 0.94,
-    transparent: true,
-    opacity: 0.88,
-  });
-  const cloudSpecs: { x: number; y: number; z: number; w: number; d: number; speed: number }[] = [
-    { x: -18, y: 29, z: -22, w: 14, d: 6, speed: 0.7 },
-    { x: 14, y: 31, z: -18, w: 16, d: 7, speed: 0.55 },
-    { x: -2, y: 34, z: -38, w: 20, d: 8, speed: 0.45 },
-    { x: -24, y: 27, z: 6, w: 12, d: 6, speed: 0.8 },
-    { x: 20, y: 28, z: 8, w: 13, d: 5, speed: 0.65 },
-  ];
-  const clouds = cloudSpecs.map((cs) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(cs.w, 1.8, cs.d), cloudMat);
-    m.position.set(cs.x, cs.y, cs.z);
-    group.add(m);
-    return { mesh: m, spec: cs };
-  });
-
-  // Floating golden sunrise pollen motes
-  const moteCount = 140;
+  // Crisp golden floating morning pollen/dust motes
+  const moteCount = 90;
   const moteBase = new Float32Array(moteCount * 3);
   const motePos = new Float32Array(moteCount * 3);
-  const mRand = mulberry32(901);
+  const rM = mulberry32(991);
   for (let i = 0; i < moteCount; i++) {
-    moteBase[i * 3 + 0] = (mRand() - 0.5) * 26;
-    moteBase[i * 3 + 1] = 4 + mRand() * 14;
-    moteBase[i * 3 + 2] = -12 + mRand() * 38;
+    moteBase[i * 3] = (rM() - 0.5) * 30;
+    moteBase[i * 3 + 1] = 4.5 + rM() * 14;
+    moteBase[i * 3 + 2] = -20 + rM() * 34;
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
   const moteMat = new THREE.PointsMaterial({
-    map: textures.glowSprite,
-    color: '#ffe39c',
-    size: 0.34,
+    color: '#ffe8a8',
+    map: textures.particleSpark,
+    alphaTest: 0.3,
+    size: 0.32,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.65,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const motes = new THREE.Points(moteGeo, moteMat);
-  motes.frustumCulled = false;
-  group.add(motes);
+  group.add(new THREE.Points(moteGeo, moteMat));
 
   return {
     group,
-    update: (t: number) => {
-      waterTex.offset.y = -t * 0.22;
-      waterTex.offset.x = Math.sin(t * 0.6) * 0.08;
-      wfTex.offset.y = t * 1.45;
-      // Subtle sun climb during Shots 1–2
-      sun.position.y = 20.5 + t * 0.55;
-      for (const r of rays) r.uniforms.uTime.value = t;
-      for (const c of clouds) {
-        c.mesh.position.x = c.spec.x + t * c.spec.speed;
-      }
-      const posAttr = moteGeo.attributes.position as THREE.BufferAttribute;
+    update: (t) => {
+      riverTex.offset.set(0, -t * 0.22);
+      fallTex.offset.set(0, t * 1.45);
+      clouds.group.position.x = t * 0.52;
+      sheep1.position.y = sh1Y + 0.5 + Math.abs(Math.sin(t * 2.1)) * 0.06;
+      sheep2.position.y = sh2Y + 0.5 + Math.abs(Math.sin(t * 1.8 + 1.4)) * 0.06;
+      foamBlocks.forEach((fm, i) => {
+        fm.position.y = 2.75 + Math.abs(Math.sin(t * 6.5 + i * 1.1)) * 0.45;
+        fm.scale.setScalar(0.75 + Math.sin(t * 5.2 + i) * 0.25);
+      });
+      for (const gm of rayMats) gm.uniforms.uTime.value = t;
       for (let i = 0; i < moteCount; i++) {
-        const bx = moteBase[i * 3];
-        const by = moteBase[i * 3 + 1];
-        const bz = moteBase[i * 3 + 2];
-        posAttr.setXYZ(
-          i,
-          bx + Math.sin(t * 0.9 + i * 1.3) * 0.55,
-          by + Math.sin(t * 0.6 + i * 0.7) * 0.45 + t * 0.15,
-          bz + Math.cos(t * 0.75 + i * 1.1) * 0.4,
-        );
+        motePos[i * 3] = moteBase[i * 3] + Math.sin(t * 0.7 + i) * 0.55;
+        motePos[i * 3 + 1] = moteBase[i * 3 + 1] + Math.cos(t * 0.9 + i * 1.3) * 0.38;
+        motePos[i * 3 + 2] = moteBase[i * 3 + 2];
       }
-      posAttr.needsUpdate = true;
+      moteGeo.attributes.position.needsUpdate = true;
     },
   };
 }

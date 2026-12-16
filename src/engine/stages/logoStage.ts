@@ -15,6 +15,7 @@ import type { BlockTexturePack } from '../textures';
 import { THEME_PRESETS, type AspectRatio, type ThemeId, type ThemePreset } from '../types';
 import { buildVoxelWord, type VoxelWord } from '../voxelFont';
 import { createDiamondSword } from '../voxelItems';
+import { createSteppedMountainSkyline } from './voxelHelpers';
 
 export interface LogoStage {
   group: THREE.Group;
@@ -52,15 +53,13 @@ const FIRE_FRAG = /* glsl */ `
   void main() {
     if (vAlpha < 0.01) discard;
     vec2 p = gl_PointCoord - 0.5;
-    // Slight rounded-square voxel ember silhouette
+    // Crisp authentic Minecraft pixel-square ember silhouette
     float dBox = max(abs(p.x), abs(p.y));
-    float dCirc = length(p);
-    float d = mix(dCirc, dBox * 1.15, 0.42);
-    float mask = smoothstep(0.52, 0.12, d);
+    float mask = step(dBox, 0.44);
     if (mask < 0.01) discard;
     vec3 col = mix(uEdge, uMid, smoothstep(0.0, 0.55, vColorMix));
     col = mix(col, uCore, smoothstep(0.55, 1.0, vColorMix));
-    float hotBoost = 1.15 + smoothstep(0.35, 0.0, d) * 0.95;
+    float hotBoost = 1.15 + smoothstep(0.32, 0.0, dBox) * 0.75;
     gl_FragColor = vec4(col * hotBoost, mask * vAlpha);
   }
 `;
@@ -165,16 +164,51 @@ export function createLogoStage(
   bounceGlow.position.set(0, -1.82, 0.2);
   group.add(bounceGlow);
 
-  // Subtle distant silhouette peaks along horizon for dramatic scale
-  const silMat = new THREE.MeshBasicMaterial({ color: '#0c080e' });
-  const silSpecs: [number, number, number, number, number][] = [
-    [-16, 0.5, -19, 8, 5], [-10, 1.8, -21, 7, 7.5], [-4, 0.2, -22, 9, 4.5],
-    [3, 0.6, -22, 8, 5.2], [10, 2.2, -20, 8, 8.2], [17, 0.8, -19, 9, 5.6],
-  ];
-  for (const [sx, sy, sz, sw, sh] of silSpecs) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 2), silMat);
-    m.position.set(sx, sy, sz);
-    group.add(m);
+  // Real terraced stepped-voxel Minecraft mountain skyline along horizon (replaces giant plain black boxes!)
+  const skyline = createSteppedMountainSkyline(
+    990,
+    [
+      { cx: -21, cz: -23, baseY: -2, peakH: 13.5, rx: 10, rz: 6 },
+      { cx: -11, cz: -25, baseY: -2, peakH: 15.0, rx: 9, rz: 6 },
+      { cx: 0, cz: -27, baseY: -2, peakH: 8.5, rx: 10, rz: 5 },
+      { cx: 11, cz: -24, baseY: -2, peakH: 16.0, rx: 9, rz: 6 },
+      { cx: 22, cz: -22, baseY: -2, peakH: 13.0, rx: 10, rz: 6 },
+    ],
+    { low: '#0d0912', mid: '#171020', snow: '#261a30' },
+    1.5,
+    false,
+  );
+  group.add(skyline.group);
+
+  // 4 Flanking Minecraft Blackstone & Netherrack Fire Braziers with animated crisp 16x16 pixel flames!
+  const brazierBaseM = new THREE.MeshStandardMaterial({ map: textures.blackstoneBricks, roughness: 0.85 });
+  const brazierTopM = new THREE.MeshStandardMaterial({ map: textures.netherrack, roughness: 0.92 });
+  const brazierTrimM = new THREE.MeshStandardMaterial({ map: textures.chiseledDeepslate, roughness: 0.8 });
+  const brazierFireMat = new THREE.MeshBasicMaterial({
+    map: textures.fireFrames[0],
+    transparent: true,
+    alphaTest: 0.35,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const brazierCoords: Array<[number, number]> = [[-5.6, -2.6], [5.6, -2.6], [-4.2, -5.2], [4.2, -5.2]];
+  for (const [bx, bz] of brazierCoords) {
+    const bg = new THREE.Group();
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), brazierBaseM);
+    ped.position.y = -1.38;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.28, 1.12), brazierTrimM);
+    cap.position.y = -0.82;
+    const nr = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.34, 0.84), brazierTopM);
+    nr.position.y = -0.62;
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.15), brazierFireMat);
+    f1.position.y = 0.08;
+    f1.rotation.y = Math.PI * 0.25;
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.15), brazierFireMat);
+    f2.position.y = 0.08;
+    f2.rotation.y = -Math.PI * 0.25;
+    bg.add(ped, cap, nr, f1, f2);
+    bg.position.set(bx, 0, bz);
+    group.add(bg);
   }
 
   // Word pivot container (scaled dynamically for 16:9 vs 9:16 & name length)
@@ -185,16 +219,23 @@ export function createLogoStage(
   let word: VoxelWord = buildVoxelWord(initialName, initialUppercase, currentTheme);
   wordHolder.add(word.root);
 
-  // Optional crossed 3D diamond swords crest behind the logo
+  // Optional crossed 3D diamond swords crest behind the logo (spread cleanly so 'R' hole stays 100% dark-backed!)
   const swordCrest = new THREE.Group();
-  swordCrest.position.set(0, 0.56, -1.85);
-  const swL = createDiamondSword(3.35, true);
-  swL.position.set(-1.35, -1.45, 0);
-  swL.rotation.set(0, 0, -0.02);
-  const swR = createDiamondSword(3.35, true);
-  swR.position.set(1.35, -1.45, 0.08);
-  swR.rotation.set(0, Math.PI, -0.02);
+  swordCrest.position.set(0, 1.05, -2.55);
+  const swL = createDiamondSword(3.85, true);
+  swL.position.set(-2.35, -1.55, 0);
+  swL.rotation.set(0, 0, -0.06);
+  const swR = createDiamondSword(3.85, true);
+  swR.position.set(2.35, -1.55, 0.08);
+  swR.rotation.set(0, Math.PI, -0.06);
   swordCrest.add(swL, swR);
+  // Subtle dark obsidian backing plaque right behind 'R' center so 'R' counter-hole never gets lost on bright blades
+  const rBack = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.4, 1.6),
+    new THREE.MeshBasicMaterial({ color: '#140c0a', transparent: true, opacity: 0.82 }),
+  );
+  rBack.position.set(0, -0.58, 0.35);
+  swordCrest.add(rBack);
   group.add(swordCrest);
 
   // Rotating volumetric golden sunburst rays behind logo
@@ -424,6 +465,8 @@ export function createLogoStage(
     },
     update: (t, aspect, viewportHeight) => {
       fireUniforms.uHeightScale.value = Math.max(0.5, viewportHeight / 600);
+      brazierFireMat.map = textures.fireFrames[Math.floor(t * 12) % textures.fireFrames.length];
+      brazierFireMat.visible = t >= DROP_TIME_SEC;
       const dt = t - DROP_TIME_SEC; // < 0 is Shot 8 suction (11.5..12.0), >= 0 is Shot 9 finale (12.0..15.0)
       const isVertical = aspect === '9:16';
 

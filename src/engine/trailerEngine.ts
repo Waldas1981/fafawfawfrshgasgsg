@@ -279,14 +279,15 @@ export class TrailerEngine {
       const ep = easeInOutCubic(p);
 
       this.valley.update(t);
-      this.sky.setPalette('#152957', '#735f96', '#f2994a', '#3b281c', '#ffd48a', [-0.125, 0.25, -0.96], 0.65);
-      this.fog.color.set('#d4905d');
-      this.fog.density = 0.0082;
-      this.hemiLight.color.set('#8db0f0');
-      this.hemiLight.groundColor.set('#472d1e');
-      this.hemiLight.intensity = 0.78;
-      this.keyLight.color.set('#ffc885');
-      this.keyLight.intensity = 2.15;
+      this.sky.setPalette('#122a66', '#6d6aa8', '#f7a554', '#3b281c', '#ffd991', [-0.125, 0.25, -0.96], 0.72);
+      this.fog.color.set('#d99b6a');
+      this.fog.density = 0.0068;
+      this.hemiLight.color.set('#9ec0ff');
+      this.hemiLight.groundColor.set('#5c412d');
+      this.hemiLight.intensity = 0.88;
+      this.keyLight.color.set('#ffd096');
+      this.keyLight.intensity = 2.25;
+      this.renderer.toneMappingExposure = 1.04;
       this.keyLight.position.set(14, 24, 18);
       this.setShadowBounds(0, 8, 2, 34);
       this.rimLight.color.set('#ffa33a');
@@ -415,12 +416,12 @@ export class TrailerEngine {
 
       this.islands.update(t);
       // Shift sky from radiant morning blue/gold down into glowing emerald abyss mist
-      const deepMix = smoothstep(0.42, 0.98, p);
-      this.sky.setPalette('#1b5299', '#5aa5d6', '#ffd29e', '#042e21', '#fff0c7', [0.22, 0.45, -0.86], 1.1);
-      const fogA = new THREE.Color('#9cd4eb');
+      const deepMix = smoothstep(0.45, 0.98, p);
+      this.sky.setPalette('#104ec4', '#3f9ae8', '#a8d8ff', '#042e21', '#fff4d4', [0.22, 0.45, -0.86], 0.85);
+      const fogA = new THREE.Color('#6ec0f5');
       const fogB = new THREE.Color('#063d2c');
       this.fog.color.copy(fogA).lerp(fogB, deepMix);
-      this.fog.density = lerp(0.011, 0.024, deepMix);
+      this.fog.density = lerp(0.0085, 0.022, deepMix);
       this.hemiLight.color.set('#b8e2ff');
       this.hemiLight.groundColor.set('#0c6e4b');
       this.hemiLight.intensity = 0.78;
@@ -440,31 +441,32 @@ export class TrailerEngine {
       const hx = Math.sin(airT * Math.PI * 1.1) * 1.1;
       const hy = 17.5 + Math.sin(clamp(airT * 2.6, 0, Math.PI)) * 1.85 - eAir * 35.5;
       const hz = lerp(10.6, -18.0, airT);
-      const divePitch = lerp(0.15, 2.38, easeOutCubic(clamp(airT / 0.45, 0, 1)));
+      // Keep pitch <= 78° (1.36 rad) so Ayrux dives sleekly head-first DOWN-FORWARD with his back & billowing cape toward camera!
+      const divePitch = lerp(0.32, 1.36, easeOutCubic(clamp(airT / 0.45, 0, 1)));
 
       this.hero.applyPose({
         pos: [hx, hy, hz],
         rotY: Math.PI, // facing -Z toward the abyss
         rotX: airT > 0 ? divePitch : 0,
-        squash: airT > 0 ? [0.92, 1.16, 0.92] : [1 + crouch * 0.12, 1 - crouch * 0.18, 1 + crouch * 0.12],
+        squash: airT > 0 ? [0.94, 1.14, 0.94] : [1 + crouch * 0.12, 1 - crouch * 0.18, 1 + crouch * 0.12],
         pelvisY: airT > 0 ? 0 : -crouch * 0.24,
-        torsoRot: [airT > 0 ? 0.18 : crouch * 0.32, 0, 0],
-        headRot: [airT > 0 ? -0.42 : 0.15, 0, 0],
-        leftArmRot: [airT > 0 ? 0.55 : 0.65 * crouch, 0, airT > 0 ? 0.38 : 0.2],
-        rightArmRot: [airT > 0 ? 0.55 : 0.65 * crouch, 0, airT > 0 ? -0.38 : -0.2],
-        leftLegRot: [airT > 0 ? 0.18 : -0.35 * crouch, 0, -0.05],
-        rightLegRot: [airT > 0 ? 0.35 : 0.25 * crouch, 0, 0.05],
+        torsoRot: [airT > 0 ? 0.14 : crouch * 0.32, 0, 0],
+        headRot: [airT > 0 ? -0.46 : 0.15, 0, 0],
+        leftArmRot: [airT > 0 ? 0.48 : 0.65 * crouch, 0, airT > 0 ? 0.56 : 0.2],
+        rightArmRot: [airT > 0 ? 0.48 : 0.65 * crouch, 0, airT > 0 ? -0.56 : -0.2],
+        leftLegRot: [airT > 0 ? 0.16 : -0.35 * crouch, 0, -0.08],
+        rightLegRot: [airT > 0 ? 0.28 : 0.25 * crouch, 0, 0.08],
         capeRot: airT > 0
-          ? [1.15 + Math.sin(t * 28) * 0.16, 0.2 + Math.cos(t * 32) * 0.18, 0.22 + Math.sin(t * 36) * 0.2]
+          ? [0.78 + Math.sin(t * 28) * 0.12, 0.14 + Math.cos(t * 32) * 0.16, 0.12 + Math.sin(t * 36) * 0.18]
           : capeWind(0.25, 6),
         tool: 'none',
       });
 
-      // Exhilarating banked FPV drone swoop trailing slightly above & beside Ayrux between the islands
-      const weave = Math.sin(p * Math.PI * 1.85) * (isVert ? 1.8 : 3.4);
-      camX = hx + lerp(2.2, 0.5, p) + weave * (1 - deepMix * 0.5);
-      camY = hy + lerp(3.4, 4.8, p);
-      camZ = hz + lerp(6.8, 3.8, p);
+      // Exhilarating banked FPV drone swoop closer behind Ayrux so his heroic diving silhouette reads clearly!
+      const weave = Math.sin(p * Math.PI * 1.85) * (isVert ? 1.5 : 2.6);
+      camX = hx + lerp(1.8, 0.45, p) + weave * (1 - deepMix * 0.5);
+      camY = hy + lerp(2.2, 2.9, p);
+      camZ = hz + lerp(4.8, 3.3, p);
       lookX = lerp(hx, 0, deepMix * 0.65);
       lookY = lerp(hy - 0.6, -18.5, smoothstep(0.15, 0.95, p));
       lookZ = lerp(hz - 4.0, -19.0, smoothstep(0.15, 0.95, p));
@@ -816,8 +818,8 @@ export class TrailerEngine {
         rightArmRot: [rArmX, rArmY, rArmZ],
         leftLegRot: [-0.46, 0.15, -0.14],
         rightLegRot: [0.52, -0.15, 0.14],
-        capeRot: lt < slashLt ? [0.75, 0.45, 0.35] : [1.15, 0.75, 0.55],
-        capeSwayY: lt >= slashLt ? -0.42 : 0.25,
+        capeRot: lt < slashLt ? [0.46, 0.16, 0.08] : [0.68, -0.08, 0.14],
+        capeSwayY: lt >= slashLt ? -0.32 : 0.18,
         browAngle: 0.44,
         browLift: -0.26,
         tool: 'sword',
@@ -858,7 +860,7 @@ export class TrailerEngine {
       const isDrop = t >= 12.0;
       const dt = t - 12.0;
 
-      this.sky.setPalette('#050408', '#140b0e', isDrop ? '#3b1806' : '#1b0c06', '#060305', '#ff9d2e', [0, 0.08, -1], isDrop ? 0.5 : 0.22);
+      this.sky.setPalette('#06081a', '#16102b', isDrop ? '#4a1d08' : '#1b0c06', '#060305', '#ff9d2e', [0, 0.08, -1], isDrop ? 0.52 : 0.22);
       this.fog.color.set('#0e0708');
       this.fog.density = 0.022;
       this.hemiLight.color.set('#ffd28a');
